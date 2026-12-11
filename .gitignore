@@ -44,3 +44,5 @@ next-env.d.ts
 
 # supabase
 supabase/.temp/
+deploy/.env.build
+dist-plesk/
