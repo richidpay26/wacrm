@@ -90,7 +90,7 @@ export function formatLastSeen(
 
 /**
  * Tooltip / aria label for a presence dot, e.g.
- *   "Online — active now"
+ *   "Online, active now"
  *   "Away — idle"
  *   "Offline — last seen 2 hours ago"
  */

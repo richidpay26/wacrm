@@ -7,7 +7,12 @@ import {
   matchesContactFilters,
   normalizeConversations,
 } from "@/lib/inbox/conversations";
-import { applyInboxFilter, type InboxFilter } from "@/lib/inbox/inbox-filters";
+import {
+  applyInboxFilter,
+  formatWindowLeft,
+  replyWindow,
+  type InboxFilter,
+} from "@/lib/inbox/inbox-filters";
 import { cn } from "@/lib/utils";
 import type { Conversation, ConversationStatus, Tag } from "@/types";
 import { Search, ChevronDown, X, SquarePen } from "lucide-react";
@@ -41,6 +46,14 @@ interface ConversationListProps {
   initialFilter?: InboxFilter;
   onNewConversation?: () => void;
 }
+
+const QUICK_FILTERS: InboxFilter[] = ["all", "waiting", "expiring", "unassigned"];
+const QUICK_LABEL: Record<string, string> = {
+  all: "filterAll",
+  waiting: "quickWaiting",
+  expiring: "quickClosing",
+  unassigned: "filterUnassigned",
+};
 
 const STATUS_COLORS: Record<ConversationStatus, string> = {
   open: "bg-primary",
@@ -228,14 +241,24 @@ export function ConversationList({
   );
 
   const activeFilter = FILTER_OPTIONS.find((o) => o.value === filter);
+  const closingCount = useMemo(
+    () => applyInboxFilter(conversations, "expiring", now).length,
+    [conversations, now],
+  );
 
   return (
     // w-full on mobile so the list occupies the whole viewport when it's
     // the single pane showing; fixed 320px on desktop where it shares the
     // row with the thread + contact sidebar.
-    <div className="flex h-full w-full flex-col border-r border-border bg-card lg:w-80">
+    <div className="flex h-full w-full flex-col border-r border-border bg-card lg:w-[22rem]">
+      <div className="px-4 pb-1 pt-4">
+        <h1 className="text-[22px] font-extrabold leading-tight tracking-tight text-foreground">
+          {t("title")}
+        </h1>
+        <p className="mt-0.5 text-[13px] text-muted-foreground">{t("subtitle")}</p>
+      </div>
       {/* Search + Filter */}
-      <div className="space-y-2 border-b border-border p-3">
+      <div className="space-y-2.5 border-b border-border px-4 pb-3 pt-2">
         <div className="flex items-center gap-2">
           <div className="relative min-w-0 flex-1">
             <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
@@ -262,10 +285,40 @@ export function ConversationList({
           )}
         </div>
 
+        {/* The four filters a shift is run from, one tap each. The rest
+            live behind "More". "Closing" turns amber when it has work. */}
+        <div role="tablist" aria-label={t("filtersLabel")} className="flex flex-wrap gap-1.5">
+          {QUICK_FILTERS.map((value) => {
+            const on = filter === value;
+            const closing = value === "expiring";
+            const n = closing ? closingCount : null;
+            return (
+              <button
+                key={value}
+                type="button"
+                role="tab"
+                aria-selected={on}
+                onClick={() => setFilter(value)}
+                className={cn(
+                  "inline-flex h-7 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition-colors",
+                  on
+                    ? "border-foreground bg-foreground text-background"
+                    : closing && n
+                      ? "border-window-closing-line text-window-closing hover:bg-window-closing-soft"
+                      : "border-border text-muted-foreground hover:border-input hover:text-foreground",
+                )}
+              >
+                {t(QUICK_LABEL[value] ?? "filterAll")}
+                {n ? <span className="tabular-nums">{n}</span> : null}
+              </button>
+            );
+          })}
+        </div>
+
         <div className="flex flex-wrap items-center gap-1">
           <DropdownMenu>
             <DropdownMenuTrigger className="inline-flex items-center justify-center h-7 gap-1 px-2 text-xs text-muted-foreground hover:text-foreground rounded-md hover:bg-muted">
-                {activeFilter?.label ?? t("filterAll")}
+                {QUICK_FILTERS.includes(filter) ? t("moreFilters") : (activeFilter?.label ?? t("filterAll"))}
                 <ChevronDown className="h-3 w-3" />
             </DropdownMenuTrigger>
             <DropdownMenuContent
@@ -439,6 +492,7 @@ export function ConversationList({
                 conversation={conv}
                 isActive={conv.id === activeConversationId}
                 onSelect={handleSelect}
+                now={now}
                 t={t}
               />
             ))}
@@ -453,6 +507,7 @@ interface ConversationItemProps {
   conversation: Conversation;
   isActive: boolean;
   onSelect: (conversation: Conversation) => void;
+  now: number;
   t: ReturnType<typeof useTranslations>;
 }
 
@@ -460,8 +515,10 @@ function ConversationItem({
   conversation,
   isActive,
   onSelect,
+  now,
   t,
 }: ConversationItemProps) {
+  const win = replyWindow(conversation, now);
   const dateLocale = getDateLocale(useLocale());
   const contact = conversation.contact;
   const displayName = contact?.name || contact?.phone || t("unknown");
@@ -478,16 +535,19 @@ function ConversationItem({
       })
     : "";
 
+  const unread = conversation.unread_count > 0;
+
   return (
     <button
       onClick={handleClick}
+      aria-current={isActive ? "true" : undefined}
       className={cn(
-        "flex w-full items-start gap-3 px-3 py-3 text-left transition-colors hover:bg-muted/50",
-        isActive && "border-l-2 border-primary bg-muted/70"
+        "flex w-full items-start gap-3 border-b border-border px-4 py-3 text-left transition-colors hover:bg-muted/60",
+        isActive && "bg-muted shadow-[inset_3px_0_0_var(--primary)] hover:bg-muted",
       )}
     >
       {/* Avatar */}
-      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-muted text-sm font-medium text-foreground">
+      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-secondary text-sm font-bold text-secondary-foreground">
         {contact?.avatar_url ? (
           <img
             src={contact.avatar_url}
@@ -501,32 +561,78 @@ function ConversationItem({
 
       {/* Content */}
       <div className="min-w-0 flex-1">
-        <div className="flex items-center justify-between gap-2">
-          <span className="truncate text-sm font-medium text-foreground">
+        <div className="flex items-baseline justify-between gap-2">
+          <span className={cn("truncate text-sm text-foreground", unread ? "font-bold" : "font-semibold")}>
             {displayName}
           </span>
-          <span className="shrink-0 text-[10px] text-muted-foreground">{timeAgo}</span>
+          <span className="shrink-0 text-[11px] text-muted-foreground">{timeAgo}</span>
         </div>
         <div className="mt-0.5 flex items-center justify-between gap-2">
-          <p className="truncate text-xs text-muted-foreground">
+          <p className={cn("truncate text-[13px]", unread ? "font-semibold text-foreground" : "text-muted-foreground")}>
             {conversation.last_message_text || t("noMessagesYet")}
           </p>
           <div className="flex shrink-0 items-center gap-1.5">
-            {conversation.unread_count > 0 && (
-              <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold text-primary-foreground">
+            {unread && (
+              <span className="flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold text-primary-foreground">
                 {conversation.unread_count}
               </span>
             )}
-            <span
-              className={cn(
-                "h-2 w-2 rounded-full",
-                STATUS_COLORS[conversation.status]
-              )}
-              title={conversation.status}
-            />
+            {conversation.status !== "open" && (
+              <span
+                className={cn("h-2 w-2 rounded-full", STATUS_COLORS[conversation.status])}
+                title={conversation.status}
+              />
+            )}
           </div>
         </div>
+        <ReplyWindowStrip win={win} t={t} />
       </div>
     </button>
+  );
+}
+
+/**
+ * The 24-hour window as a strip that drains. Petrol while there is time,
+ * amber when a reply is owed with under two hours left, dotted once only
+ * templates can send. Hidden for conversations the customer never wrote in.
+ */
+function ReplyWindowStrip({
+  win,
+  t,
+}: {
+  win: ReturnType<typeof replyWindow>;
+  t: ReturnType<typeof useTranslations>;
+}) {
+  if (win.state === "none") return null;
+  const closed = win.state === "closed";
+  const closing = win.state === "closing";
+  const label = closed ? t("windowClosed") : t("windowLeft", { time: formatWindowLeft(win.msLeft) });
+  return (
+    <div className="mt-2 flex items-center gap-2" title={closed ? t("windowClosedTitle") : t("windowOpenTitle")}>
+      <span
+        aria-hidden="true"
+        className={cn(
+          "h-1 flex-1 overflow-hidden rounded-full",
+          closed
+            ? "bg-[repeating-linear-gradient(90deg,var(--window-track)_0_4px,transparent_4px_7px)]"
+            : "bg-window-track",
+        )}
+      >
+        {!closed && (
+          <span
+            className={cn("block h-full rounded-full", closing ? "bg-window-closing" : "bg-primary")}
+            style={{ width: `${Math.max(3, Math.round(win.fraction * 100))}%` }}
+          />
+        )}
+      </span>
+      <span
+        className={cn(
+          "min-w-[5.5rem] text-right text-[11px] font-semibold tabular-nums",
+          closing ? "text-window-closing" : "text-muted-foreground",
+        )}
+      >
+        {label}
+      </span>
+    </div>
   );
 }

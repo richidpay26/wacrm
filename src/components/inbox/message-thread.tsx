@@ -62,6 +62,7 @@ import {
 } from "@/lib/whatsapp/template-message-view";
 import { contactHandle } from "@/lib/whatsapp/wa-identity";
 import { resolveAssignmentResult } from "@/lib/inbox/assignment";
+import { formatWindowLeft, replyWindow } from "@/lib/inbox/inbox-filters";
 import { fetchOlderMessagePage } from "@/lib/inbox/message-history";
 import {
   businessReactionOn,
@@ -169,8 +170,9 @@ const STATUS_OPTIONS: { label: string; value: ConversationStatus; color: string 
  * Defined once at module scope so the two render paths can't drift —
  * if we ever switch the asset, both spots update together.
  */
-const DOODLE_BG_CLASSES =
-  "bg-background bg-[url('/inbox-doodle.svg')] bg-repeat";
+// The thread sits on the plain page background. The old WhatsApp-style
+// doodle wallpaper made the CRM look like a copy of the consumer app.
+const DOODLE_BG_CLASSES = "bg-background";
 
 export function MessageThread({
   conversation,
@@ -291,6 +293,14 @@ export function MessageThread({
       cancelled = true;
     };
   }, [profilesVersion]);
+
+  // Clock for the reply-window banner. A minute is fine-grained enough
+  // for a countdown measured in hours and minutes.
+  const [clock, setClock] = useState(() => Date.now());
+  useEffect(() => {
+    const id = window.setInterval(() => setClock(Date.now()), 60_000);
+    return () => window.clearInterval(id);
+  }, []);
 
   // 24-hour session timer
   const sessionInfo = useMemo(() => {
@@ -999,6 +1009,7 @@ export function MessageThread({
   const assignLabel = assignedAgentId
     ? (currentAssignee?.full_name ?? t("assigned"))
     : t("assign");
+  const win = replyWindow(conversation, clock);
 
   return (
     // `min-w-0` is load-bearing: the page already puts min-w-0 on the
@@ -1026,11 +1037,11 @@ export function MessageThread({
               <ArrowLeft className="h-5 w-5" />
             </button>
           )}
-          <div className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full bg-muted text-sm font-medium text-foreground">
+          <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full bg-secondary text-sm font-bold text-secondary-foreground">
             {displayName.charAt(0).toUpperCase()}
           </div>
           <div className="min-w-0">
-            <h2 className="truncate text-sm font-semibold text-foreground">{displayName}</h2>
+            <h2 className="truncate text-base font-bold tracking-tight text-foreground">{displayName}</h2>
             <p className="truncate text-xs text-muted-foreground">
               {contactHandle(contact)}
             </p>
@@ -1040,8 +1051,9 @@ export function MessageThread({
           <Badge
             variant="outline"
             className={cn(
-              "ml-1 hidden gap-1 border-border text-[10px] sm:inline-flex sm:ml-2",
-              sessionInfo.expired ? "text-red-400" : "text-primary"
+              "ml-1 hidden gap-1 border-border text-[11px] font-semibold sm:inline-flex sm:ml-2",
+              sessionInfo.expired ? "text-muted-foreground" : "text-primary",
+              win.state === "closing" && "sm:hidden",
             )}
           >
             <Clock className="h-3 w-3" />
@@ -1278,6 +1290,29 @@ export function MessageThread({
           </div>
         )}
       </div>
+
+      {/* Reply-window countdown. Only shown when a reply is owed and the
+          window is nearly gone, so amber here always means "act now". */}
+      {win.state === "closing" && (
+        <div
+          role="status"
+          className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-window-closing-line bg-window-closing-soft px-4 py-2.5 text-[13px] text-foreground"
+        >
+          <span>
+            {t("windowClosesIn")}{" "}
+            <strong className="text-[15px] font-extrabold tabular-nums text-window-closing">
+              {formatWindowLeft(win.msLeft)}
+            </strong>
+          </span>
+          <span aria-hidden="true" className="h-1.5 w-40 overflow-hidden rounded-full bg-window-closing-line/50">
+            <span
+              className="block h-full rounded-full bg-window-closing"
+              style={{ width: `${Math.max(3, Math.round(win.fraction * 100))}%` }}
+            />
+          </span>
+          <span className="text-muted-foreground">{t("windowAfter")}</span>
+        </div>
+      )}
 
       {/* AI auto-reply banner — take over an active bot, or resume it
           after a handoff. Renders nothing unless the account has

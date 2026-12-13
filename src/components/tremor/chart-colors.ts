@@ -14,6 +14,19 @@
 export type ColorUtility = "bg" | "stroke" | "fill" | "text"
 
 export const chartColors = {
+  // Theme-aware colours: follow the active accent and light/dark mode.
+  primary: {
+    bg: "bg-chart-1",
+    stroke: "stroke-chart-1",
+    fill: "fill-chart-1",
+    text: "text-chart-1",
+  },
+  soft: {
+    bg: "bg-chart-3",
+    stroke: "stroke-chart-3",
+    fill: "fill-chart-3",
+    text: "text-chart-3",
+  },
   blue: {
     bg: "bg-blue-500",
     stroke: "stroke-blue-500",

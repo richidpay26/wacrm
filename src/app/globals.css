@@ -52,6 +52,12 @@
   --color-status-warning: var(--status-warning);
   --color-status-serious: var(--status-serious);
   --color-status-critical: var(--status-critical);
+  --color-window-closing: var(--window-closing);
+  --color-window-closing-soft: var(--window-closing-soft);
+  --color-window-closing-line: var(--window-closing-line);
+  --color-window-track: var(--window-track);
+  --color-bubble-out: var(--bubble-out);
+  --color-bubble-out-foreground: var(--bubble-out-foreground);
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);
@@ -88,78 +94,134 @@
  * project/Color Themes.html — change one, change the other.
  * ============================================================ */
 
-/* ---- MODE: neutral surfaces ---- */
+/* ---- MODE: neutral surfaces ----
+ * "The Reply Window" (True West CRM). Petrol-tinted neutrals: the
+ * surfaces carry a trace of the default accent so the whole app reads
+ * as one material, in either mode. Light is the default.
+ *
+ * --window-* tokens are the one place urgency lives: the 24-hour
+ * free-reply window. Amber means "time is running out" and nothing
+ * else, so it stays legible as a signal.
+ */
 
 :root,
-html[data-mode="dark"] {
-  --background: oklch(0.13 0.01 260);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.18 0.01 260);
-  --card-2: oklch(0.205 0.01 260);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.18 0.01 260);
-  --popover-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.22 0.01 260);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.22 0.01 260);
-  --muted-foreground: oklch(0.65 0.01 260);
-  --accent: oklch(0.22 0.01 260);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.28 0.01 260);
-  --input: oklch(0.28 0.01 260);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
+html[data-mode="light"] {
+  --background: #f4f6f5;
+  --foreground: #0f2328;
+  --card: #ffffff;
+  --card-2: #f7f9f8;
+  --card-foreground: #0f2328;
+  --popover: #ffffff;
+  --popover-foreground: #0f2328;
+  --secondary: #eaf0ef;
+  --secondary-foreground: #0f2328;
+  --muted: #eef2f1;
+  --muted-foreground: #556a6e;
+  --accent: #e6eeed;
+  --accent-foreground: #0f2328;
+  --destructive: #b42318;
+  --border: #dbe3e1;
+  --input: #c7d2d0;
+  --chart-2: #4f8f99;
+  --chart-3: #8fb7bd;
+  --chart-4: #b8d0d3;
+  --chart-5: #dbe7e8;
   --radius: 0.625rem;
-  --sidebar: oklch(0.16 0.01 260);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.22 0.01 260);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(0.28 0.01 260);
-  --status-good: #0ca30c;
-  --status-warning: #fab219;
-  --status-serious: #ec835a;
-  --status-critical: #e05252;
+  --sidebar: #ffffff;
+  --sidebar-foreground: #0f2328;
+  --sidebar-accent: #e3eeef;
+  --sidebar-accent-foreground: #0f2328;
+  --sidebar-border: #dbe3e1;
+  --status-good: #11744a;
+  --status-warning: #8f5600;
+  --status-serious: #b4501f;
+  --status-critical: #b42318;
+  --window-closing: #9a5b00;
+  --window-closing-soft: #fcefd6;
+  --window-closing-line: #ebc27a;
+  --window-track: #e1e8e6;
 }
 
-html[data-mode="light"] {
-  --background: oklch(0.99 0.002 260);
-  --foreground: oklch(0.21 0.01 260);
-  --card: oklch(1 0 0);
-  --card-2: oklch(0.985 0.002 260);
-  --card-foreground: oklch(0.21 0.01 260);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.21 0.01 260);
-  --secondary: oklch(0.967 0.003 260);
-  --secondary-foreground: oklch(0.25 0.01 260);
-  --muted: oklch(0.967 0.003 260);
-  --muted-foreground: oklch(0.52 0.015 260);
-  --accent: oklch(0.96 0.004 260);
-  --accent-foreground: oklch(0.25 0.01 260);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0.004 260);
-  --input: oklch(0.922 0.004 260);
-  --chart-2: oklch(0.6 0.1 260);
-  --chart-3: oklch(0.7 0.06 260);
-  --chart-4: oklch(0.8 0.04 260);
-  --chart-5: oklch(0.87 0.03 260);
+html[data-mode="dark"] {
+  --background: #0d1719;
+  --foreground: #e9f1f0;
+  --card: #132124;
+  --card-2: #172a2e;
+  --card-foreground: #e9f1f0;
+  --popover: #152427;
+  --popover-foreground: #e9f1f0;
+  --secondary: #1b2d31;
+  --secondary-foreground: #e9f1f0;
+  --muted: #1a2b2f;
+  --muted-foreground: #92a6a8;
+  --accent: #1d3135;
+  --accent-foreground: #e9f1f0;
+  --destructive: #ff7b6e;
+  --border: #243a3f;
+  --input: #2f4950;
+  --chart-2: #3f8a95;
+  --chart-3: #2d6670;
+  --chart-4: #22494f;
+  --chart-5: #1a3438;
   --radius: 0.625rem;
-  --sidebar: oklch(0.985 0.002 260);
-  --sidebar-foreground: oklch(0.21 0.01 260);
-  --sidebar-accent: oklch(0.96 0.004 260);
-  --sidebar-accent-foreground: oklch(0.25 0.01 260);
-  --sidebar-border: oklch(0.922 0.004 260);
-  --status-good: #0b7f0b;
-  --status-warning: #946100;
-  --status-serious: #c2532a;
-  --status-critical: #c43232;
+  --sidebar: #101d20;
+  --sidebar-foreground: #e9f1f0;
+  --sidebar-accent: #1a3035;
+  --sidebar-accent-foreground: #e9f1f0;
+  --sidebar-border: #213539;
+  --status-good: #4fd08e;
+  --status-warning: #f2b544;
+  --status-serious: #f0915e;
+  --status-critical: #ff7b6e;
+  --window-closing: #f2b544;
+  --window-closing-soft: #33280f;
+  --window-closing-line: #6b5220;
+  --window-track: #243a3f;
+}
+
+/* Outbound chat bubbles follow the accent, except petrol in dark mode
+ * where a full-strength aqua bubble would glare: it gets a deep tint. */
+:root {
+  --bubble-out: var(--primary);
+  --bubble-out-foreground: var(--primary-foreground);
+}
+html[data-theme="petrol"][data-mode="dark"] {
+  --bubble-out: #1d5964;
+  --bubble-out-foreground: #eaf7f8;
 }
 
 /* ---- ACCENT: primary color ---- */
 
+/* Petrol is the default. Unlike the other accents it changes with the
+ * mode: a deep petrol on light surfaces, a lifted aqua on dark ones,
+ * so buttons keep their contrast either way. */
 :root,
+html[data-theme="petrol"] {
+  --primary: #0b5361;
+  --primary-foreground: #ffffff;
+  --primary-hover: #0e6474;
+  --primary-soft: rgb(11 83 97 / 0.1);
+  --primary-soft-2: rgb(11 83 97 / 0.18);
+  --ring: #0b5361;
+  --chart-1: #0b5361;
+  --sidebar-primary: #0b5361;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-ring: #0b5361;
+}
+
+html[data-theme="petrol"][data-mode="dark"] {
+  --primary: #5cc3d1;
+  --primary-foreground: #06262c;
+  --primary-hover: #7ad0dc;
+  --primary-soft: rgb(92 195 209 / 0.14);
+  --primary-soft-2: rgb(92 195 209 / 0.24);
+  --ring: #5cc3d1;
+  --chart-1: #5cc3d1;
+  --sidebar-primary: #5cc3d1;
+  --sidebar-primary-foreground: #06262c;
+  --sidebar-ring: #5cc3d1;
+}
+
 html[data-theme="violet"] {
   --primary: oklch(0.526 0.247 293);
   --primary-foreground: oklch(0.985 0 0);

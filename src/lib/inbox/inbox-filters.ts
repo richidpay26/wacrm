@@ -58,3 +58,39 @@ export function applyInboxFilter(
       return conversations.filter((c) => c.status === (filter as ConversationStatus));
   }
 }
+
+export type ReplyWindowState = "open" | "closing" | "closed" | "none";
+
+export interface ReplyWindow {
+  state: ReplyWindowState;
+  /** Milliseconds until free-form replies stop being accepted; 0 once closed. */
+  msLeft: number;
+  /** Share of the 24 hours still left, 0 to 1. Drives the draining strip. */
+  fraction: number;
+}
+
+/**
+ * Where a conversation sits in Meta's 24-hour customer-service window.
+ * "closing" is reserved for the case that needs a human: we still owe a
+ * reply and fewer than two hours remain (the same rule as the Closing
+ * filter), so amber in the UI always means "act now".
+ */
+export function replyWindow(c: Conversation, now: number): ReplyWindow {
+  if (!c.last_inbound_at) return { state: "none", msLeft: 0, fraction: 0 };
+  const closesAt = new Date(c.last_inbound_at).getTime() + WINDOW_MS;
+  const msLeft = closesAt - now;
+  if (msLeft <= 0) return { state: "closed", msLeft: 0, fraction: 0 };
+  const fraction = Math.min(1, msLeft / WINDOW_MS);
+  const state = isWindowClosing(c, now) ? "closing" : "open";
+  return { state, msLeft, fraction };
+}
+
+/** "3h 20m", "45m", "23h": compact, for the strip label and the thread banner. */
+export function formatWindowLeft(ms: number): string {
+  const totalMin = Math.max(0, Math.floor(ms / 60_000));
+  const h = Math.floor(totalMin / 60);
+  const m = totalMin % 60;
+  if (h >= 6) return `${h}h`;
+  if (h > 0) return m > 0 ? `${h}h ${m}m` : `${h}h`;
+  return `${Math.max(1, m)}m`;
+}
