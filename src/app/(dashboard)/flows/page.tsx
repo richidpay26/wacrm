@@ -63,7 +63,7 @@ const STATUS_LABELS = (t: ReturnType<typeof useTranslations>): Record<FlowRow["s
 
 const STATUS_COLORS: Record<FlowRow["status"], string> = {
   draft: "border-border bg-muted text-muted-foreground",
-  active: "border-emerald-600/40 bg-emerald-500/10 text-emerald-300",
+  active: "border-status-good/40 bg-status-good/10 text-status-good",
   archived: "border-border bg-muted/50 text-muted-foreground",
 };
 
@@ -417,7 +417,7 @@ function FlowCard({
           variant="ghost"
           size="sm"
           onClick={onDelete}
-          className="text-red-400 hover:bg-red-500/10 hover:text-red-300"
+          className="text-destructive hover:bg-red-500/10 hover:text-destructive"
         >
           <Trash2 className="h-3.5 w-3.5" />
           {t("delete")}

@@ -31,6 +31,19 @@ const pageTitles: Record<string, string> = {
   "/settings": "settings",
 };
 
+// These pages open with their own large heading, so repeating the
+// name in the top bar would show it twice.
+const OWN_HEADING = new Set([
+  "/inbox",
+  "/notifications",
+  "/contacts",
+  "/broadcasts",
+  "/automations",
+  "/flows",
+  "/agents",
+  "/settings",
+]);
+
 function getPageTitleKey(pathname: string): string {
   if (pageTitles[pathname]) return pageTitles[pathname];
   const match = Object.entries(pageTitles).find(([path]) =>
@@ -70,9 +83,11 @@ export function Header({ onOpenSidebar }: HeaderProps) {
         >
           <Menu className="h-5 w-5" />
         </button>
-        <h1 className="truncate text-base font-semibold text-foreground sm:text-lg">
-          {t(titleKey as string)}
-        </h1>
+        {!OWN_HEADING.has(pathname) && (
+          <h1 className="truncate text-base font-semibold text-foreground sm:text-lg">
+            {t(titleKey as string)}
+          </h1>
+        )}
       </div>
 
       <div className="flex items-center gap-1 sm:gap-2">
