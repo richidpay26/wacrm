@@ -439,7 +439,8 @@
         "document": "documento",
         "audio": "audio"
       },
-      "uploadFailed": "Falló la carga."
+      "uploadFailed": "Falló la carga.",
+      "requestPayment": "Solicitar pago"
     },
     "bubble": {
       "photo": "Foto",
@@ -556,6 +557,30 @@
       "resumed": "IA reanudada.",
       "updateError": "No se pudo actualizar el asistente de IA.",
       "networkError": "No se pudo conectar con el servidor."
+    },
+    "payments": {
+      "title": "Solicitar pago",
+      "description": "Envía un enlace de Paystack en este chat. El cliente puede pagar con Mobile Money o tarjeta.",
+      "deal": "Negocio (se marca ganado al pagar)",
+      "noDeal": "Sin negocio",
+      "amount": "Importe",
+      "for": "¿En concepto de qué?",
+      "forPlaceholder": "p. ej., Anticipo del sitio web",
+      "send": "Enviar enlace de pago",
+      "sent": "Enlace de pago enviado.",
+      "failed": "No se pudo crear el enlace de pago.",
+      "history": "Pagos en este chat",
+      "none": "Aún no hay solicitudes de pago.",
+      "refresh": "Comprobar estado",
+      "copyLink": "Copiar enlace",
+      "openLink": "Abrir enlace",
+      "copied": "Enlace copiado.",
+      "status": {
+        "pending": "En espera",
+        "paid": "Pagado",
+        "failed": "Fallido",
+        "cancelled": "Cancelado"
+      }
     }
   },
   "PhoneCountrySelect": {
@@ -2017,6 +2042,7 @@
       "quick-replies": "Respuestas rápidas",
       "fields": "Campos y etiquetas",
       "deals": "Negocios y moneda",
+      "payments": "Pagos",
       "inbox": "Bandeja de entrada",
       "members": "Miembros del equipo",
       "api": "Claves de API"
@@ -2303,6 +2329,29 @@
       "textPlaceholder": "El texto del mensaje que se insertará",
       "cancel": "Cancelar",
       "save": "Guardar"
+    },
+    "payments": {
+      "title": "Pagos",
+      "description": "Envía enlaces de pago de Paystack en los chats de WhatsApp. Cuando el cliente paga, el negocio se marca como ganado, el contacto recibe la etiqueta Paid y se envía un recibo en el chat.",
+      "statusOn": "Activo: los enlaces se cobran en {currency}.",
+      "statusOff": "Inactivo: añade tu clave secreta de Paystack para empezar.",
+      "secretKey": "Clave secreta",
+      "secretKeyKeep": "Guardada. Déjala en blanco para conservarla.",
+      "secretKeyHint": "Panel de Paystack → Settings → API Keys & Webhooks. Empieza por sk_live_ (sk_test_ para pruebas). Se guarda cifrada y no se vuelve a mostrar.",
+      "currency": "Moneda",
+      "save": "Guardar",
+      "checking": "Comprobando con Paystack…",
+      "remove": "Quitar clave",
+      "removeConfirm": "¿Quitar la clave de Paystack? Los enlaces existentes siguen funcionando, pero no se podrán enviar nuevos.",
+      "saved": "Pagos guardados.",
+      "removed": "Clave de Paystack eliminada.",
+      "saveFailed": "No se pudo guardar la configuración de pagos.",
+      "adminOnlyHint": "Solo los administradores pueden cambiar la configuración de pagos.",
+      "howTitle": "Cómo se confirman los pagos",
+      "howBody": "Después de pagar, el cliente vuelve a este CRM, que comprueba el pago con Paystack. Los pagos pendientes se vuelven a comprobar cada vez que alguien abre la lista de pagos de un chat.",
+      "webhookTitle": "Webhook de Paystack (opcional)",
+      "webhookBody": "Una cuenta de Paystack tiene una sola dirección de webhook. Usa esta solo si ningún otro sitio usa esa cuenta de Paystack.",
+      "copy": "Copiar dirección"
     }
   },
   "SignupPage": {

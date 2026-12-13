@@ -439,7 +439,8 @@
         "document": "문서",
         "audio": "오디오"
       },
-      "uploadFailed": "업로드에 실패했습니다."
+      "uploadFailed": "업로드에 실패했습니다.",
+      "requestPayment": "결제 요청"
     },
     "bubble": {
       "photo": "사진",
@@ -556,6 +557,30 @@
       "resumed": "AI가 재개되었습니다.",
       "updateError": "AI 어시스턴트를 업데이트하지 못했습니다.",
       "networkError": "서버에 연결할 수 없습니다."
+    },
+    "payments": {
+      "title": "결제 요청",
+      "description": "이 채팅에 Paystack 링크를 보냅니다. 고객은 모바일 머니나 카드로 결제할 수 있습니다.",
+      "deal": "거래(결제 시 성사로 표시)",
+      "noDeal": "거래 없음",
+      "amount": "금액",
+      "for": "무엇에 대한 결제인가요?",
+      "forPlaceholder": "예: 웹사이트 계약금",
+      "send": "결제 링크 보내기",
+      "sent": "결제 링크를 보냈습니다.",
+      "failed": "결제 링크를 만들지 못했습니다.",
+      "history": "이 채팅의 결제",
+      "none": "아직 결제 요청이 없습니다.",
+      "refresh": "상태 확인",
+      "copyLink": "링크 복사",
+      "openLink": "링크 열기",
+      "copied": "링크를 복사했습니다.",
+      "status": {
+        "pending": "대기 중",
+        "paid": "결제 완료",
+        "failed": "실패",
+        "cancelled": "취소됨"
+      }
     }
   },
   "PhoneCountrySelect": {
@@ -2017,6 +2042,7 @@
       "quick-replies": "빠른 답장",
       "fields": "필드 & 태그",
       "deals": "딜 & 통화",
+      "payments": "결제",
       "inbox": "인박스",
       "members": "팀원",
       "api": "API 키"
@@ -2303,6 +2329,29 @@
       "textPlaceholder": "삽입할 메시지 텍스트",
       "cancel": "취소",
       "save": "저장"
+    },
+    "payments": {
+      "title": "결제",
+      "description": "WhatsApp 채팅에서 Paystack 결제 링크를 보냅니다. 고객이 결제하면 거래가 성사로 표시되고, 연락처에 Paid 태그가 붙으며, 채팅으로 영수증이 전송됩니다.",
+      "statusOn": "사용 중: 결제 링크는 {currency}(으)로 청구됩니다.",
+      "statusOff": "사용 안 함: 시작하려면 Paystack 비밀 키를 추가하세요.",
+      "secretKey": "비밀 키",
+      "secretKeyKeep": "저장됨. 유지하려면 비워 두세요.",
+      "secretKeyHint": "Paystack 대시보드 → Settings → API Keys & Webhooks. sk_live_로 시작합니다(테스트는 sk_test_). 암호화되어 저장되며 다시 표시되지 않습니다.",
+      "currency": "통화",
+      "save": "저장",
+      "checking": "Paystack에서 확인 중…",
+      "remove": "키 삭제",
+      "removeConfirm": "Paystack 키를 삭제할까요? 기존 링크는 계속 작동하지만 새 링크는 보낼 수 없습니다.",
+      "saved": "결제 설정을 저장했습니다.",
+      "removed": "Paystack 키를 삭제했습니다.",
+      "saveFailed": "결제 설정을 저장하지 못했습니다.",
+      "adminOnlyHint": "관리자만 결제 설정을 변경할 수 있습니다.",
+      "howTitle": "결제 확인 방식",
+      "howBody": "결제 후 고객은 이 CRM으로 돌아오고, CRM이 Paystack에 결제를 확인합니다. 대기 중인 결제는 누군가 채팅의 결제 목록을 열 때마다 다시 확인됩니다.",
+      "webhookTitle": "Paystack 웹훅(선택 사항)",
+      "webhookBody": "Paystack 계정에는 웹훅 주소가 하나뿐입니다. 다른 사이트가 이 Paystack 계정을 쓰지 않을 때만 이 주소로 설정하세요.",
+      "copy": "주소 복사"
     }
   },
   "SignupPage": {

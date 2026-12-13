@@ -439,7 +439,8 @@
         "document": "document",
         "audio": "audio"
       },
-      "uploadFailed": "Upload failed."
+      "uploadFailed": "Upload failed.",
+      "requestPayment": "Request payment"
     },
     "bubble": {
       "photo": "Photo",
@@ -556,6 +557,30 @@
       "resumed": "AI resumed.",
       "updateError": "Couldn’t update the AI assistant.",
       "networkError": "Couldn’t reach the server."
+    },
+    "payments": {
+      "title": "Request payment",
+      "description": "Sends a Paystack link in this chat. The customer can pay with Mobile Money or card.",
+      "deal": "Deal (marked won when paid)",
+      "noDeal": "No deal",
+      "amount": "Amount",
+      "for": "What is it for?",
+      "forPlaceholder": "e.g. Website deposit",
+      "send": "Send payment link",
+      "sent": "Payment link sent.",
+      "failed": "Could not create the payment link.",
+      "history": "Payments in this chat",
+      "none": "No payment requests yet.",
+      "refresh": "Check status",
+      "copyLink": "Copy link",
+      "openLink": "Open link",
+      "copied": "Link copied.",
+      "status": {
+        "pending": "Waiting",
+        "paid": "Paid",
+        "failed": "Failed",
+        "cancelled": "Cancelled"
+      }
     }
   },
   "PhoneCountrySelect": {
@@ -2017,6 +2042,7 @@
       "quick-replies": "Quick replies",
       "fields": "Fields & tags",
       "deals": "Deals & currency",
+      "payments": "Payments",
       "inbox": "Inbox",
       "members": "Team members",
       "api": "API keys"
@@ -2303,6 +2329,29 @@
       "textPlaceholder": "The message text to insert",
       "cancel": "Cancel",
       "save": "Save"
+    },
+    "payments": {
+      "title": "Payments",
+      "description": "Send Paystack payment links in WhatsApp chats. When the customer pays, the deal is marked won, the contact is tagged Paid and a receipt is sent in the chat.",
+      "statusOn": "On: payment links are charged in {currency}.",
+      "statusOff": "Off: add your Paystack secret key to start.",
+      "secretKey": "Secret key",
+      "secretKeyKeep": "Saved. Leave blank to keep it.",
+      "secretKeyHint": "Paystack dashboard → Settings → API Keys & Webhooks. It starts with sk_live_ (sk_test_ for testing). Stored encrypted and never shown again.",
+      "currency": "Currency",
+      "save": "Save",
+      "checking": "Checking with Paystack…",
+      "remove": "Remove key",
+      "removeConfirm": "Remove the Paystack key? Existing links keep working, but no new ones can be sent.",
+      "saved": "Payments saved.",
+      "removed": "Paystack key removed.",
+      "saveFailed": "Could not save payment settings.",
+      "adminOnlyHint": "Only admins can change payment settings.",
+      "howTitle": "How payments are confirmed",
+      "howBody": "After paying, the customer is sent back to this CRM, which checks the payment with Paystack. Payments still waiting are checked again whenever someone opens the payment list in a chat.",
+      "webhookTitle": "Paystack webhook (optional)",
+      "webhookBody": "A Paystack account has one webhook address. Only set it to this one if no other site uses that Paystack account.",
+      "copy": "Copy address"
     }
   },
   "SignupPage": {
