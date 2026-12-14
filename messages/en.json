@@ -2082,7 +2082,10 @@
           "done": "Past chats copied in.",
           "declined": "Past chats were not shared from the WhatsApp Business app.",
           "failed": "Copying past chats did not start."
-        }
+        },
+        "expiresOn": "Meta asks for a reconnect every 60 days. The next one is due by {date}.",
+        "tokenExpiring": "Your WhatsApp connection expires in {days, plural, one {# day} other {# days}}. Press Reconnect WhatsApp and sign in again to keep replies working.",
+        "tokenExpired": "Your WhatsApp connection has expired. Messages still arrive, but replies won't send until you press Reconnect WhatsApp."
       }
     },
     "sections": {
@@ -3571,5 +3574,12 @@
         "other": "Other"
       }
     }
+  },
+  "WhatsAppTokenAlert": {
+    "soonTitle": "WhatsApp needs reconnecting within {days, plural, one {# day} other {# days}}",
+    "soonBody": "Meta ends one-click WhatsApp connections every 60 days. Reconnect now so replies keep sending.",
+    "expiredTitle": "WhatsApp replies are paused",
+    "expiredBody": "The WhatsApp connection expired. Customer messages still arrive, but replies won't send until you reconnect.",
+    "reconnect": "Reconnect WhatsApp"
   }
 }

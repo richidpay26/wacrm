@@ -2082,7 +2082,10 @@
           "done": "Chats anteriores copiados.",
           "declined": "Los chats anteriores no se compartieron desde la app WhatsApp Business.",
           "failed": "No empezó la copia de los chats anteriores."
-        }
+        },
+        "expiresOn": "Meta pide volver a conectar cada 60 días. La próxima vez será antes del {date}.",
+        "tokenExpiring": "Tu conexión de WhatsApp caduca en {days, plural, one {# día} other {# días}}. Pulsa Volver a conectar WhatsApp e inicia sesión de nuevo para seguir respondiendo.",
+        "tokenExpired": "Tu conexión de WhatsApp ha caducado. Los mensajes siguen llegando, pero las respuestas no se enviarán hasta que pulses Volver a conectar WhatsApp."
       }
     },
     "sections": {
@@ -3571,5 +3574,12 @@
         "other": "Otros"
       }
     }
+  },
+  "WhatsAppTokenAlert": {
+    "soonTitle": "Vuelve a conectar WhatsApp en {days, plural, one {# día} other {# días}}",
+    "soonBody": "Meta cierra las conexiones de WhatsApp en un clic cada 60 días. Vuelve a conectar ahora para que las respuestas se sigan enviando.",
+    "expiredTitle": "Las respuestas de WhatsApp están en pausa",
+    "expiredBody": "La conexión de WhatsApp caducó. Los mensajes de clientes siguen llegando, pero las respuestas no se enviarán hasta que vuelvas a conectar.",
+    "reconnect": "Volver a conectar WhatsApp"
   }
 }

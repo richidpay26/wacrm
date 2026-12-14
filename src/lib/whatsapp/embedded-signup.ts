@@ -96,15 +96,44 @@ async function metaJson<T>(response: Response): Promise<T> {
 }
 
 /** Swap the popup's code for the customer's business integration system user token. */
-export async function exchangeCodeForToken(code: string): Promise<string> {
+export async function exchangeCodeForToken(code: string): Promise<{ token: string; expiresAt: string | null }> {
   const appId = process.env.META_APP_ID?.trim()
   const secret = process.env.META_APP_SECRET?.trim()
   if (!appId || !secret) throw new Error('META_APP_ID or META_APP_SECRET is not set')
   const qs = new URLSearchParams({ client_id: appId, client_secret: secret, code })
   const res = await fetch(`${metaApiBase()}/oauth/access_token?${qs}`, { cache: 'no-store' })
-  const json = await metaJson<{ access_token?: string }>(res)
+  const json = await metaJson<{ access_token?: string; expires_in?: number }>(res)
   if (!json.access_token) throw new Error('Meta returned no access token')
-  return json.access_token
+  const now = Date.now()
+  let expiresAt = expiryFromSeconds(json.expires_in, now, 'relative')
+  if (expiresAt === undefined) {
+    expiresAt = await tokenExpiry(json.access_token, `${appId}|${secret}`).catch((err) => {
+      console.error('[embedded-signup] could not read token expiry:', err instanceof Error ? err.message : err)
+      return null
+    })
+  }
+  return { token: json.access_token, expiresAt }
+}
+
+/**
+ * Turn Meta's expiry number into an ISO date. `relative` is seconds
+ * from now (expires_in), `absolute` a unix time (debug_token
+ * expires_at). 0 means the token never expires (null); a missing or
+ * bad value is undefined, meaning "ask Meta another way".
+ */
+export function expiryFromSeconds(value: unknown, nowMs: number, kind: 'relative' | 'absolute'): string | null | undefined {
+  const n = Number(value)
+  if (value === undefined || value === null || !Number.isFinite(n) || n < 0) return undefined
+  if (n === 0) return null
+  return new Date(kind === 'relative' ? nowMs + n * 1000 : n * 1000).toISOString()
+}
+
+/** When Meta will expire a token, from /debug_token. Null if it never does. */
+async function tokenExpiry(token: string, appToken: string): Promise<string | null> {
+  const qs = new URLSearchParams({ input_token: token, access_token: appToken })
+  const res = await fetch(`${metaApiBase()}/debug_token?${qs}`, { cache: 'no-store' })
+  const json = await metaJson<{ data?: { expires_at?: number; data_access_expires_at?: number } }>(res)
+  return expiryFromSeconds(json.data?.expires_at, Date.now(), 'absolute') ?? null
 }
 
 /** Whether the number is also live in the WhatsApp Business app. */

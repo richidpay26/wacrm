@@ -749,6 +749,7 @@ export function WhatsAppConfig() {
           connectedVia={config?.connected_via}
           isCoexistence={config?.is_coexistence}
           historyStatus={config?.history_sync_status}
+          tokenExpiresAt={config?.token_expires_at}
           onAvailability={setEsEnabled}
           onConnected={async () => {
             if (accountId) await fetchConfig(accountId);

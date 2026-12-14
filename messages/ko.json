@@ -2082,7 +2082,10 @@
           "done": "지난 대화를 가져왔습니다.",
           "declined": "WhatsApp Business 앱에서 지난 대화를 공유하지 않았습니다.",
           "failed": "지난 대화 가져오기가 시작되지 않았습니다."
-        }
+        },
+        "expiresOn": "Meta는 60일마다 다시 연결을 요구합니다. 다음 연결 기한은 {date}입니다.",
+        "tokenExpiring": "WhatsApp 연결이 {days}일 후 만료됩니다. 답장이 계속 전송되도록 WhatsApp 다시 연결을 누르고 다시 로그인하세요.",
+        "tokenExpired": "WhatsApp 연결이 만료되었습니다. 메시지는 계속 수신되지만 WhatsApp 다시 연결을 누를 때까지 답장은 전송되지 않습니다."
       }
     },
     "sections": {
@@ -3571,5 +3574,12 @@
         "other": "기타"
       }
     }
+  },
+  "WhatsAppTokenAlert": {
+    "soonTitle": "{days}일 안에 WhatsApp을 다시 연결해야 합니다",
+    "soonBody": "Meta는 원클릭 WhatsApp 연결을 60일마다 종료합니다. 답장이 계속 전송되도록 지금 다시 연결하세요.",
+    "expiredTitle": "WhatsApp 답장이 일시 중지되었습니다",
+    "expiredBody": "WhatsApp 연결이 만료되었습니다. 고객 메시지는 계속 수신되지만 다시 연결할 때까지 답장은 전송되지 않습니다.",
+    "reconnect": "WhatsApp 다시 연결"
   }
 }

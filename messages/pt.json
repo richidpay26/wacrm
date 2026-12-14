@@ -2082,7 +2082,10 @@
           "done": "Conversas antigas copiadas.",
           "declined": "As conversas antigas não foram compartilhadas pelo app WhatsApp Business.",
           "failed": "A cópia das conversas antigas não começou."
-        }
+        },
+        "expiresOn": "A Meta pede uma reconexão a cada 60 dias. A próxima deve ser feita até {date}.",
+        "tokenExpiring": "Sua conexão do WhatsApp expira em {days, plural, one {# dia} other {# dias}}. Clique em Reconectar WhatsApp e entre de novo para continuar respondendo.",
+        "tokenExpired": "Sua conexão do WhatsApp expirou. As mensagens continuam chegando, mas as respostas só serão enviadas depois que você clicar em Reconectar WhatsApp."
       }
     },
     "sections": {
@@ -3571,5 +3574,12 @@
         "other": "Outros"
       }
     }
+  },
+  "WhatsAppTokenAlert": {
+    "soonTitle": "Reconecte o WhatsApp em até {days, plural, one {# dia} other {# dias}}",
+    "soonBody": "A Meta encerra as conexões do WhatsApp em um clique a cada 60 dias. Reconecte agora para as respostas continuarem sendo enviadas.",
+    "expiredTitle": "As respostas do WhatsApp estão pausadas",
+    "expiredBody": "A conexão do WhatsApp expirou. As mensagens dos clientes continuam chegando, mas as respostas só serão enviadas depois que você reconectar.",
+    "reconnect": "Reconectar WhatsApp"
   }
 }

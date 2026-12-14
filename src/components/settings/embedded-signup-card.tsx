@@ -6,6 +6,7 @@ import { CheckCircle2, Loader2, Smartphone, AlertTriangle } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { tokenExpiryState } from '@/lib/whatsapp/token-expiry';
 
 type EsClientConfig = { app_id: string; config_id: string; sdk_version: string };
 
@@ -78,6 +79,7 @@ interface Props {
   connectedVia?: string;
   isCoexistence?: boolean;
   historyStatus?: string | null;
+  tokenExpiresAt?: string | null;
   /** Reports whether one-click connect is configured on this server. */
   onAvailability: (enabled: boolean) => void;
   onConnected: () => void | Promise<void>;
@@ -88,6 +90,7 @@ export function EmbeddedSignupCard({
   connectedVia,
   isCoexistence,
   historyStatus,
+  tokenExpiresAt,
   onAvailability,
   onConnected,
 }: Props) {
@@ -97,11 +100,17 @@ export function EmbeddedSignupCard({
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<ConnectResult | null>(null);
   const session = useRef<SessionInfo | null>(null);
+  const [now, setNow] = useState(0);
   const availabilityRef = useRef(onAvailability);
 
   useEffect(() => {
     availabilityRef.current = onAvailability;
   }, [onAvailability]);
+
+  useEffect(() => {
+    const id = setTimeout(() => setNow(Date.now()), 0);
+    return () => clearTimeout(id);
+  }, [tokenExpiresAt]);
 
   useEffect(() => {
     let alive = true;
@@ -220,6 +229,9 @@ export function EmbeddedSignupCard({
   if (!cfg) return null;
 
   const viaSignup = connectedVia === 'embedded_signup';
+  const expiry = viaSignup && now ? tokenExpiryState(tokenExpiresAt, now) : { kind: 'ok' as const };
+  const expiresOn =
+    viaSignup && tokenExpiresAt ? new Date(tokenExpiresAt).toLocaleDateString() : null;
   const historyLabel =
     historyStatus && ['pending', 'importing', 'done', 'declined', 'failed'].includes(historyStatus)
       ? t(`history.${historyStatus}` as 'history.pending')
@@ -240,7 +252,21 @@ export function EmbeddedSignupCard({
               {isCoexistence && historyLabel && (
                 <p className="text-muted-foreground">{historyLabel}</p>
               )}
+              {expiry.kind === 'ok' && expiresOn && (
+                <p className="text-muted-foreground">{t('expiresOn', { date: expiresOn })}</p>
+              )}
             </div>
+          </div>
+        )}
+
+        {expiry.kind !== 'ok' && (
+          <div className="flex items-start gap-2 text-sm text-destructive" role="alert">
+            <AlertTriangle className="size-4 mt-0.5 shrink-0" />
+            <span>
+              {expiry.kind === 'expired'
+                ? t('tokenExpired')
+                : t('tokenExpiring', { days: expiry.daysLeft })}
+            </span>
           </div>
         )}
 

@@ -72,8 +72,9 @@ export async function POST(request: Request) {
 
     // 1. The code is good for 5 minutes and only once.
     let token: string
+    let tokenExpiresAt: string | null
     try {
-      token = await exchangeCodeForToken(input.code)
+      ;({ token, expiresAt: tokenExpiresAt } = await exchangeCodeForToken(input.code))
     } catch (err) {
       console.error('[embedded-signup] code exchange failed:', err instanceof Error ? err.message : err)
       return NextResponse.json(
@@ -143,6 +144,8 @@ export async function POST(request: Request) {
       phone_number_id: input.phone_number_id,
       waba_id: input.waba_id,
       access_token: encrypt(token),
+      // Embedded Signup tokens expire (60 days); see migration 077.
+      token_expires_at: tokenExpiresAt,
       status: registrationError ? 'disconnected' : 'connected',
       connected_at: registrationError ? null : now,
       registered_at: registeredAt,

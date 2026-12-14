@@ -320,6 +320,8 @@ export interface WhatsAppConfig {
   connected_via?: 'manual' | 'embedded_signup';
   /** True when the number also stays live in the WhatsApp Business app. */
   is_coexistence?: boolean;
+  /** When Meta expires the stored token (one-click connect: 60 days). */
+  token_expires_at?: string | null;
   /** One-time chat history import from the WhatsApp Business app. */
   history_sync_status?: 'pending' | 'importing' | 'done' | 'declined' | 'failed' | null;
   /**
