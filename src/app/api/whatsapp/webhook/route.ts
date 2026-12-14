@@ -35,6 +35,14 @@ import {
   isTemplateWebhookField,
 } from '@/lib/whatsapp/template-webhook'
 import { applyMessageStatus } from '@/lib/whatsapp/message-status-sync'
+import {
+  isCoexistenceField,
+  parseContactSync,
+  parseEchoes,
+  parseHistory,
+  type CoexMessage,
+  type CoexistenceField,
+} from '@/lib/whatsapp/coexistence'
 
 // The `after()` callback in POST runs within this route's max duration.
 // Inbound processing can fan out to per-media Meta verification calls, so
@@ -343,6 +351,14 @@ async function processWebhook(body: { entry?: WhatsAppWebhookEntry[] }) {
           },
           supabaseAdmin(),
         )
+        continue
+      }
+
+      // Coexistence (a number also live in the WhatsApp Business app):
+      // phone-app echoes, the one-time history import and contact sync.
+      // None of these open the 24h window, bump unread or run automations.
+      if (isCoexistenceField(change.field)) {
+        await handleCoexistenceChange(change.field, change.value as unknown)
         continue
       }
 
@@ -1490,4 +1506,133 @@ async function findOrCreateConversation(
   }
 
   return { conversation: newConv, created: true }
+}
+
+// ============================================================
+// Coexistence: WhatsApp Business app + Cloud API on one number
+// ============================================================
+
+async function handleCoexistenceChange(field: CoexistenceField, value: unknown) {
+  const phoneNumberId = (value as { metadata?: { phone_number_id?: string } } | null)
+    ?.metadata?.phone_number_id
+  if (!phoneNumberId) return
+
+  const { data: rows, error } = await supabaseAdmin()
+    .from('whatsapp_config')
+    .select('id, account_id, user_id, history_sync_status')
+    .eq('phone_number_id', phoneNumberId)
+  if (error || !rows || rows.length !== 1) {
+    console.error(
+      `[webhook] ${field}: phone_number_id ${phoneNumberId} matched ${rows?.length ?? 0} configs; skipped`,
+      error?.message ?? '',
+    )
+    return
+  }
+  const config = rows[0] as {
+    id: string
+    account_id: string
+    user_id: string
+    history_sync_status: string | null
+  }
+
+  if (field === 'smb_message_echoes') {
+    await storeCoexMessages(config.account_id, config.user_id, parseEchoes(value))
+    return
+  }
+
+  if (field === 'history') {
+    const batch = parseHistory(value)
+    if (batch.declined) {
+      await supabaseAdmin()
+        .from('whatsapp_config')
+        .update({ history_sync_status: 'declined' })
+        .eq('id', config.id)
+      return
+    }
+    await storeCoexMessages(config.account_id, config.user_id, batch.messages)
+    const next = batch.done ? 'done' : 'importing'
+    if (config.history_sync_status !== next) {
+      await supabaseAdmin()
+        .from('whatsapp_config')
+        .update({ history_sync_status: next })
+        .eq('id', config.id)
+    }
+    return
+  }
+
+  // smb_app_state_sync: add or update phone-app contacts. A removal in
+  // the app never deletes the CRM contact or its chat history.
+  for (const item of parseContactSync(value)) {
+    if (item.action !== 'add' || !hasUsableIdentity(item.identity)) continue
+    const outcome = await findOrCreateContact(config.account_id, config.user_id, item.identity)
+    const contact = outcome?.contact as { id: string; name?: string | null; phone?: string | null } | undefined
+    // The business's own label for the person wins over a placeholder
+    // (phone or BSUID) the contact was created with.
+    if (contact && item.identity.name && !outcome?.wasCreated) {
+      const placeholder = !contact.name || contact.name === contact.phone || contact.name.replace(/\D/g, '') === (contact.phone ?? '').replace(/\D/g, '')
+      if (placeholder) {
+        await supabaseAdmin()
+          .from('contacts')
+          .update({ name: item.identity.name, updated_at: new Date().toISOString() })
+          .eq('id', contact.id)
+      }
+    }
+  }
+}
+
+/**
+ * Store phone-app or imported messages. Grouped per customer so each
+ * chat resolves its contact and conversation once; duplicates (a
+ * re-delivered webhook, or a message the CRM itself sent) are skipped
+ * by the (conversation_id, message_id) unique index.
+ */
+async function storeCoexMessages(accountId: string, ownerUserId: string, messages: CoexMessage[]) {
+  const groups = new Map<string, CoexMessage[]>()
+  for (const m of messages) {
+    if (!hasUsableIdentity(m.identity)) continue
+    const key = m.identity.waUserId || m.identity.phone
+    const list = groups.get(key)
+    if (list) list.push(m)
+    else groups.set(key, [m])
+  }
+
+  for (const list of groups.values()) {
+    const contactOutcome = await findOrCreateContact(accountId, ownerUserId, list[0].identity)
+    if (!contactOutcome) continue
+    const convOutcome = await findOrCreateConversation(accountId, ownerUserId, contactOutcome.contact.id)
+    if (!convOutcome) continue
+    const conversationId = convOutcome.conversation.id as string
+
+    for (let i = 0; i < list.length; i += 500) {
+      const chunk = list.slice(i, i + 500)
+      const { error } = await supabaseAdmin()
+        .from('messages')
+        .upsert(
+          chunk.map((m) => ({
+            conversation_id: conversationId,
+            sender_type: m.inbound ? 'customer' : 'agent',
+            content_type: 'text',
+            content_text: m.text,
+            message_id: m.id,
+            status: m.inbound ? 'read' : m.status,
+            created_at: m.createdAt,
+          })),
+          { onConflict: 'conversation_id,message_id', ignoreDuplicates: true },
+        )
+      if (error) console.error('[webhook] coexistence message insert failed:', error.message)
+    }
+
+    // Move the chat's preview forward only when this batch is newer, so
+    // an old history chunk never hides a fresh conversation.
+    const latest = list.reduce((a, b) => (b.createdAt > a.createdAt ? b : a))
+    await supabaseAdmin()
+      .from('conversations')
+      .update({
+        last_message_text: latest.text,
+        last_message_at: latest.createdAt,
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', conversationId)
+      .or(`last_message_at.is.null,last_message_at.lt.${latest.createdAt}`)
+  }
 }

@@ -24,6 +24,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Switch } from '@/components/ui/switch';
 import { SettingsPanelHead } from './settings-panel-head';
+import { EmbeddedSignupCard } from './embedded-signup-card';
 import {
   Accordion,
   AccordionItem,
@@ -114,6 +115,10 @@ export function WhatsAppConfig() {
   // UPDATE to admins, hence the canEditSettings gate below; without it
   // a viewer's toggle would match zero rows and appear to work.
   const [mirrorMedia, setMirrorMedia] = useState(true);
+  // One-click connect (Meta Embedded Signup). While it is available and
+  // nothing is saved yet, the manual form stays folded away.
+  const [esEnabled, setEsEnabled] = useState(false);
+  const [showManual, setShowManual] = useState(false);
   const [savingMirror, setSavingMirror] = useState(false);
 
   // True once /register has succeeded on Meta's side (timestamp set
@@ -739,6 +744,26 @@ export function WhatsAppConfig() {
           </Alert>
         )}
 
+        <EmbeddedSignupCard
+          canEdit={canEditSettings}
+          connectedVia={config?.connected_via}
+          isCoexistence={config?.is_coexistence}
+          historyStatus={config?.history_sync_status}
+          onAvailability={setEsEnabled}
+          onConnected={async () => {
+            if (accountId) await fetchConfig(accountId);
+          }}
+        />
+
+        {esEnabled && !config && !showManual ? (
+          <div className="text-sm text-muted-foreground">
+            {t('es.manualPrompt')}{' '}
+            <Button variant="link" className="h-auto p-0" onClick={() => setShowManual(true)}>
+              {t('es.connectManually')}
+            </Button>
+          </div>
+        ) : (
+        <>
         {/* API Credentials */}
         <Card>
           <CardHeader>
@@ -878,6 +903,8 @@ export function WhatsAppConfig() {
             </div>
           </CardContent>
         </Card>
+        </>
+        )}
 
         {/* Attachment retention. Only meaningful once a number is
             connected, since it governs what the webhook does with

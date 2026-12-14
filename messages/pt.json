@@ -2054,7 +2054,36 @@
       "phoneNumberIdNotNumeric": "O Phone Number ID deve conter apenas dígitos. Copie o id numérico em Meta → WhatsApp → Configuração da API, não o número de telefone em si.",
       "wabaIdNotNumeric": "O ID da conta do WhatsApp Business deve conter apenas dígitos. Copie-o em Meta → WhatsApp → Configuração da API.",
       "wabaSubscribed": "A conta do WhatsApp Business está inscrita neste app — os webhooks de entrada podem ser entregues.",
-      "wabaNotSubscribed": "A conta do WhatsApp Business não está inscrita neste app, então a Meta não entregará webhooks de entrada. Informe novamente o token de acesso e salve de novo para inscrevê-la."
+      "wabaNotSubscribed": "A conta do WhatsApp Business não está inscrita neste app, então a Meta não entregará webhooks de entrada. Informe novamente o token de acesso e salve de novo para inscrevê-la.",
+      "es": {
+        "title": "Conectar WhatsApp",
+        "description": "Entre com o Facebook, escolha ou adicione o número da sua empresa e o CRM conclui a configuração para você.",
+        "connect": "Conectar WhatsApp",
+        "reconnect": "Reconectar WhatsApp",
+        "connecting": "Concluindo a configuração...",
+        "adminOnly": "Somente administradores podem conectar o WhatsApp.",
+        "appHint": "Já usa o app WhatsApp Business neste número? Pode manter. Escolha a opção de conectar o app existente e responda pelo celular e pelo CRM ao mesmo tempo.",
+        "connectedCloud": "Conectado pela configuração em um clique.",
+        "connectedCoex": "Conectado. Este número também continua ativo no app WhatsApp Business.",
+        "connectedToast": "WhatsApp conectado",
+        "doneCloud": "Seu número está conectado e pronto para receber mensagens.",
+        "doneCoex": "Seu número está conectado. As respostas enviadas pelo app WhatsApp Business vão aparecer aqui nas suas conversas.",
+        "importStarted": "Seus contatos e até 6 meses de conversas estão sendo copiados. Aprove o pedido no app WhatsApp Business do seu celular, se ele pedir.",
+        "importFailed": "O CRM não conseguiu começar a copiar suas conversas antigas. Mensagens novas continuam chegando.",
+        "registerFailed": "Conectado, mas a Meta não terminou de ativar o número: {error}",
+        "notFinished": "A janela do Facebook fechou antes de concluir. Clique em Conectar WhatsApp de novo.",
+        "failed": "A configuração não foi concluída. Clique em Conectar WhatsApp de novo.",
+        "sdkFailed": "Não foi possível carregar o login do Facebook. Verifique se o navegador ou a rede não bloqueia facebook.com e recarregue a página.",
+        "manualPrompt": "Tem seu próprio app da Meta e token de acesso?",
+        "connectManually": "Conectar manualmente",
+        "history": {
+          "pending": "Aguardando o celular aprovar a cópia das conversas antigas.",
+          "importing": "Copiando as conversas antigas.",
+          "done": "Conversas antigas copiadas.",
+          "declined": "As conversas antigas não foram compartilhadas pelo app WhatsApp Business.",
+          "failed": "A cópia das conversas antigas não começou."
+        }
+      }
     },
     "sections": {
       "overview": "Visão geral",

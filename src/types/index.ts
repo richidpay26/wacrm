@@ -316,6 +316,12 @@ export interface WhatsAppConfig {
   subscribed_apps_at?: string;
   /** Last error from /register; cleared on success. */
   last_registration_error?: string;
+  /** How the number was connected (migration 076). */
+  connected_via?: 'manual' | 'embedded_signup';
+  /** True when the number also stays live in the WhatsApp Business app. */
+  is_coexistence?: boolean;
+  /** One-time chat history import from the WhatsApp Business app. */
+  history_sync_status?: 'pending' | 'importing' | 'done' | 'declined' | 'failed' | null;
   /**
    * When true (the default), the inbound webhook copies received media
    * into the `chat-media` bucket so attachments outlive Meta's ~30-day

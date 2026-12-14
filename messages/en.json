@@ -2054,7 +2054,36 @@
       "phoneNumberIdNotNumeric": "Phone Number ID must contain only digits. Copy the numeric id from Meta → WhatsApp → API Setup, not the phone number itself.",
       "wabaIdNotNumeric": "WhatsApp Business Account ID must contain only digits. Copy it from Meta → WhatsApp → API Setup.",
       "wabaSubscribed": "The WhatsApp Business Account is subscribed to this app, inbound webhooks can be delivered.",
-      "wabaNotSubscribed": "The WhatsApp Business Account is not subscribed to this app, so Meta will not deliver inbound webhooks. Re-enter the access token and save again to subscribe it."
+      "wabaNotSubscribed": "The WhatsApp Business Account is not subscribed to this app, so Meta will not deliver inbound webhooks. Re-enter the access token and save again to subscribe it.",
+      "es": {
+        "title": "Connect WhatsApp",
+        "description": "Sign in with Facebook, pick or add your business number, and the CRM finishes the setup for you.",
+        "connect": "Connect WhatsApp",
+        "reconnect": "Reconnect WhatsApp",
+        "connecting": "Finishing setup...",
+        "adminOnly": "Only admins can connect WhatsApp.",
+        "appHint": "Already using the WhatsApp Business app on this number? Keep it. Choose the option to connect your existing app, and you can reply from your phone and the CRM at the same time.",
+        "connectedCloud": "Connected with one-click setup.",
+        "connectedCoex": "Connected. This number also stays live in the WhatsApp Business app.",
+        "connectedToast": "WhatsApp connected",
+        "doneCloud": "Your number is connected and ready to receive messages.",
+        "doneCoex": "Your number is connected. Replies sent from the WhatsApp Business app will show up in your chats here.",
+        "importStarted": "Your contacts and up to 6 months of chats are being copied in. Approve the request in the WhatsApp Business app on your phone if it asks.",
+        "importFailed": "The CRM could not start copying your past chats. New messages still come through.",
+        "registerFailed": "Connected, but Meta did not finish activating the number: {error}",
+        "notFinished": "The Facebook window closed before setup finished. Try Connect WhatsApp again.",
+        "failed": "Setup did not finish. Try Connect WhatsApp again.",
+        "sdkFailed": "Facebook sign-in could not load. Check that your browser or network does not block facebook.com, then reload this page.",
+        "manualPrompt": "Have your own Meta app and access token?",
+        "connectManually": "Connect manually",
+        "history": {
+          "pending": "Waiting for your phone to approve copying past chats.",
+          "importing": "Copying past chats in.",
+          "done": "Past chats copied in.",
+          "declined": "Past chats were not shared from the WhatsApp Business app.",
+          "failed": "Copying past chats did not start."
+        }
+      }
     },
     "sections": {
       "overview": "Overview",

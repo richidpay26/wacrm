@@ -2054,7 +2054,36 @@
       "phoneNumberIdNotNumeric": "전화번호 ID는 숫자만 포함해야 합니다. 전화번호가 아닌, Meta → WhatsApp → API 설정에 표시된 숫자 ID를 복사하세요.",
       "wabaIdNotNumeric": "WhatsApp 비즈니스 계정 ID는 숫자만 포함해야 합니다. Meta → WhatsApp → API 설정에서 복사하세요.",
       "wabaSubscribed": "WhatsApp 비즈니스 계정이 이 앱에 구독되어 있어 수신 웹훅을 받을 수 있습니다.",
-      "wabaNotSubscribed": "WhatsApp 비즈니스 계정이 이 앱에 구독되어 있지 않아 Meta가 수신 웹훅을 전달하지 않습니다. 액세스 토큰을 다시 입력하고 저장해 구독하세요."
+      "wabaNotSubscribed": "WhatsApp 비즈니스 계정이 이 앱에 구독되어 있지 않아 Meta가 수신 웹훅을 전달하지 않습니다. 액세스 토큰을 다시 입력하고 저장해 구독하세요.",
+      "es": {
+        "title": "WhatsApp 연결",
+        "description": "Facebook으로 로그인하고 비즈니스 번호를 선택하거나 추가하면 CRM이 나머지 설정을 마칩니다.",
+        "connect": "WhatsApp 연결",
+        "reconnect": "WhatsApp 다시 연결",
+        "connecting": "설정을 마무리하는 중...",
+        "adminOnly": "관리자만 WhatsApp을 연결할 수 있습니다.",
+        "appHint": "이 번호로 이미 WhatsApp Business 앱을 쓰고 있나요? 그대로 두셔도 됩니다. 기존 앱 연결 옵션을 고르면 휴대폰과 CRM에서 동시에 답장할 수 있습니다.",
+        "connectedCloud": "원클릭 설정으로 연결되었습니다.",
+        "connectedCoex": "연결되었습니다. 이 번호는 WhatsApp Business 앱에서도 계속 사용됩니다.",
+        "connectedToast": "WhatsApp이 연결되었습니다",
+        "doneCloud": "번호가 연결되어 메시지를 받을 준비가 되었습니다.",
+        "doneCoex": "번호가 연결되었습니다. WhatsApp Business 앱에서 보낸 답장도 여기 대화에 표시됩니다.",
+        "importStarted": "연락처와 최대 6개월치 대화를 가져오는 중입니다. 휴대폰의 WhatsApp Business 앱에서 요청이 오면 승인해 주세요.",
+        "importFailed": "CRM이 지난 대화 가져오기를 시작하지 못했습니다. 새 메시지는 계속 수신됩니다.",
+        "registerFailed": "연결되었지만 Meta가 번호 활성화를 끝내지 못했습니다: {error}",
+        "notFinished": "설정이 끝나기 전에 Facebook 창이 닫혔습니다. WhatsApp 연결을 다시 눌러 주세요.",
+        "failed": "설정이 완료되지 않았습니다. WhatsApp 연결을 다시 눌러 주세요.",
+        "sdkFailed": "Facebook 로그인을 불러오지 못했습니다. 브라우저나 네트워크가 facebook.com을 차단하지 않는지 확인한 뒤 페이지를 새로고침하세요.",
+        "manualPrompt": "직접 만든 Meta 앱과 액세스 토큰이 있나요?",
+        "connectManually": "수동으로 연결",
+        "history": {
+          "pending": "휴대폰에서 지난 대화 복사를 승인하기를 기다리는 중입니다.",
+          "importing": "지난 대화를 가져오는 중입니다.",
+          "done": "지난 대화를 가져왔습니다.",
+          "declined": "WhatsApp Business 앱에서 지난 대화를 공유하지 않았습니다.",
+          "failed": "지난 대화 가져오기가 시작되지 않았습니다."
+        }
+      }
     },
     "sections": {
       "overview": "개요",
