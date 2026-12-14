@@ -60,6 +60,8 @@ export interface ItemInput {
   sort_order: number
   is_active: boolean
   is_medicine: boolean
+  /** null = stock not tracked. */
+  stock_qty: number | null
 }
 
 /** Choices like "Choose your protein: Chicken, Tilapia +6, Goat +8". null clears them. */
@@ -129,6 +131,15 @@ export function parseItem(body: Record<string, unknown>, partial = false): Resul
   if ('sort_order' in body) out.sort_order = Math.max(0, Math.min(10_000, Math.round(Number(body.sort_order)) || 0))
   if ('is_active' in body) out.is_active = body.is_active !== false
   if ('is_medicine' in body) out.is_medicine = body.is_medicine === true
+  if ('stock_qty' in body) {
+    const raw = body.stock_qty
+    if (raw === null || raw === undefined || (typeof raw === 'string' && raw.trim() === '')) out.stock_qty = null
+    else {
+      const n = typeof raw === 'number' ? raw : Number(String(raw).trim())
+      if (!Number.isInteger(n) || n < 0 || n > 1000000) return { ok: false, error: 'Stock must be a whole number from 0, or empty to not count it.' }
+      out.stock_qty = n
+    }
+  }
   // A medicine is never offered in WhatsApp (see ./medicine.ts).
   if (out.is_medicine && out.is_active) return { ok: false, error: MEDICINE_NOT_OFFERED }
   return { ok: true, value: out }

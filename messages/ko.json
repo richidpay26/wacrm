@@ -3323,7 +3323,12 @@
       "isMedicineHint": "처방약 또는 일반의약품입니다. 팀용 목록에는 남지만 WhatsApp에서는 판매하지 않습니다.",
       "looksLikeMedicine": "의약품으로 보입니다. WhatsApp에서는 판매할 수 없습니다.",
       "markAsMedicine": "의약품으로 표시",
-      "medicineNeverOffered": "의약품은 WhatsApp에서 판매할 수 없습니다."
+      "medicineNeverOffered": "의약품은 WhatsApp에서 판매할 수 없습니다.",
+      "soldOut": "품절, WhatsApp에서 제공하지 않음",
+      "inStock": "재고 {n}개",
+      "stock": "재고",
+      "stockPlaceholder": "세지 않음",
+      "stockHint": "재고를 세지 않으면 비워 두세요. 주문마다 재고가 줄고 취소된 주문은 다시 채워집니다. 0이 되면 품절로 표시되고 WhatsApp에서 더 이상 제공하지 않습니다."
     },
     "settings": {
       "readOnly": "관리자만 이 설정을 바꿀 수 있습니다.",

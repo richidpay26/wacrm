@@ -491,3 +491,43 @@ describe('medicines (WhatsApp does not allow selling them)', () => {
     expect(tables.order_items).toHaveLength(0)
   })
 })
+
+describe('stock', () => {
+  it('hides sold-out products and notes low stock', async () => {
+    tables.menu_items[0].stock_qty = 0
+    tables.menu_items[2].stock_qty = 3
+    await tap(`ord:cat:${BURGERS}`)
+    expect(last().ids).toEqual([`ord:item:${WAAKYE}`, 'ord:menu'])
+    expect(last().body).toBeTruthy()
+    await tap(`ord:item:${BEEF}`)
+    expect(last().ids).not.toContain('ord:qty:1')
+  })
+
+  it('never puts more in the basket than is in stock', async () => {
+    tables.menu_items[0].stock_qty = 2
+    await tap(`ord:item:${BEEF}`)
+    await tap('ord:qty:3')
+    expect(last().body).toContain('Only 2 more Beef Patty Burger left, so I added 2')
+    expect(tables.order_items[0].quantity).toBe(2)
+    await tap(`ord:item:${BEEF}`)
+    await tap('ord:qty:1')
+    expect(last().body).toContain('already has all 2 Beef Patty Burger')
+    expect(tables.order_items[0].quantity).toBe(2)
+  })
+
+  it('stops the order at checkout when stock ran out meanwhile', async () => {
+    tables.ordering_settings[0].upsell_item_id = null
+    tables.menu_items[0].stock_qty = 5
+    await tap(`ord:item:${BEEF}`)
+    await tap('ord:qty:2')
+    tables.menu_items[0].stock_qty = 1
+    await tap('ord:checkout')
+    for (let i = 0; i < 6 && tables.orders[0].status === 'cart'; i++) {
+      const next = last().ids.find((id) => /ord:(ful:pickup|phone:yes|pay:cash|confirm|place)/.test(id))
+      if (!next) break
+      await tap(next)
+    }
+    expect(tables.orders[0].status).toBe('cart')
+    expect(sent.some((m) => m.body.includes('only 1 Beef Patty Burger left'))).toBe(true)
+  })
+})

@@ -3323,7 +3323,12 @@
       "isMedicineHint": "Prescription or over the counter. Kept in your list for the team, never offered in WhatsApp.",
       "looksLikeMedicine": "This looks like a medicine. WhatsApp doesn't allow selling it.",
       "markAsMedicine": "Mark as medicine",
-      "medicineNeverOffered": "Medicines can't be offered in WhatsApp."
+      "medicineNeverOffered": "Medicines can't be offered in WhatsApp.",
+      "soldOut": "Sold out, not offered in WhatsApp",
+      "inStock": "{n} in stock",
+      "stock": "Stock",
+      "stockPlaceholder": "Not counted",
+      "stockHint": "Leave empty if you don't count stock. Each order takes from it and a cancelled order puts it back. At 0 it shows as sold out and WhatsApp stops offering it."
     },
     "settings": {
       "readOnly": "Only admins can change these settings.",

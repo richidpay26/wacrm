@@ -4,7 +4,7 @@ import { supabaseAdmin } from '@/lib/automations/admin-client'
 import { isUuid, parseItem } from '@/lib/ordering/validate'
 import { MEDICINE_NOT_OFFERED } from '@/lib/ordering/medicine'
 
-const ITEM_COLUMNS = 'id, category_id, name, description, price_minor, image_url, options, sort_order, is_active, is_medicine'
+const ITEM_COLUMNS = 'id, category_id, name, description, price_minor, image_url, options, sort_order, is_active, is_medicine, stock_qty'
 
 /** PATCH /api/ordering/items/:id — admin+. */
 export async function PATCH(request: Request, context: { params: Promise<{ id: string }> }) {

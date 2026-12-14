@@ -97,6 +97,13 @@ interface MenuItemRow {
   image_url: string | null
   is_active: boolean
   options: ItemOptions | null
+  /** null = stock not tracked. */
+  stock_qty: number | null
+}
+
+/** "Only 3 left" for low stock; nothing when stock isn't tracked or is plentiful. */
+export function stockNote(stock: number | null | undefined): string {
+  return typeof stock === 'number' && stock > 0 && stock <= 5 ? `Only ${stock} left` : ''
 }
 
 export interface OrderRow {
@@ -510,7 +517,7 @@ async function sendCategoryItems(ctx: Ctx, categoryId: string): Promise<void> {
 
   const { data } = await ctx.db
     .from('menu_items')
-    .select('id, name, description, price_minor, options')
+    .select('id, name, description, price_minor, options, stock_qty')
     .eq('category_id', categoryId)
     .eq('account_id', ctx.accountId)
     .eq('is_active', true)
@@ -518,17 +525,19 @@ async function sendCategoryItems(ctx: Ctx, categoryId: string): Promise<void> {
     .order('sort_order')
     .order('created_at')
     .limit(INTERACTIVE_LIMITS.maxListRowsTotal - 1)
-  const items = (data ?? []) as (Pick<MenuItemRow, 'id' | 'name' | 'description' | 'price_minor'> & { options: unknown })[]
+  const items = ((data ?? []) as (Pick<MenuItemRow, 'id' | 'name' | 'description' | 'price_minor'> & { options: unknown; stock_qty?: number | null })[])
+    .filter((i) => i.stock_qty !== 0)
   if (!items.length) {
     await say(ctx, `Nothing in ${cat.name} right now.`)
     return sendCategories(ctx)
   }
   const rows = items.map((i) => {
     const price = priceLabel(Number(i.price_minor), readOptions(i.options), ctx.settings.currency)
+    const head = [price, stockNote(i.stock_qty)].filter(Boolean).join('. ')
     return {
       id: `item:${i.id}`,
       title: i.name,
-      description: clip(i.description ? `${price}. ${i.description}` : price, INTERACTIVE_LIMITS.listRowDescriptionMaxLength),
+      description: clip(i.description ? `${head}. ${i.description}` : head, INTERACTIVE_LIMITS.listRowDescriptionMaxLength),
     }
   })
   rows.push({ id: 'menu', title: ctx.vocab.backRow, description: 'See all categories' })
@@ -550,7 +559,8 @@ async function sendItem(ctx: Ctx, itemId: string): Promise<void> {
   })
 
   const price = priceLabel(item.price_minor, item.options, ctx.settings.currency)
-  const caption = `*${item.name}*  ${price}${item.description ? `\n${item.description}` : ''}`
+  const low = stockNote(item.stock_qty)
+  const caption = `*${item.name}*  ${price}${low ? `\n${low}` : ''}${item.description ? `\n${item.description}` : ''}`
   if (item.image_url) {
     try {
       await engineSendMedia({ ...target(ctx), kind: 'image', link: item.image_url, caption })
@@ -619,11 +629,26 @@ async function addToCart(ctx: Ctx, cart: OrderRow, itemId: string, qty: number, 
       return askOption(ctx, item)
     }
   }
+  let lead = ''
+  if (item.stock_qty !== null) {
+    const inBasket = (await loadLines(ctx, cart.id))
+      .filter((l) => l.menu_item_id === item.id)
+      .reduce((n, l) => n + l.quantity, 0)
+    const room = item.stock_qty - inBasket
+    if (room <= 0) {
+      const fresh = await recalc(ctx, { ...cart, chat_step: 'browsing', chat_item_id: null, chat_option: null })
+      return sendCartSummary(ctx, fresh, `Sorry, your basket already has all ${item.stock_qty} ${item.name} we have.`)
+    }
+    if (qty > room) {
+      lead = `Only ${room} more ${item.name} left, so I added ${room}.\n`
+      qty = room
+    }
+  }
   const added = await putLine(ctx, cart.id, item, choice, qty)
   // Changing the basket after the add-on offer, delivery or payment
   // questions means those answers are re-confirmed at checkout.
   const fresh = await recalc(ctx, { ...cart, chat_step: 'browsing', chat_item_id: null, chat_option: null, payment_method: null })
-  await sendCartSummary(ctx, fresh, `Added ${qty} x ${added} 🛒`)
+  await sendCartSummary(ctx, fresh, `${lead}Added ${qty} x ${added} 🛒`)
 }
 
 /** Adds qty of one item (with its choice) to the basket, merging with the same line. Returns the line name. */
@@ -735,7 +760,30 @@ async function advanceCheckout(ctx: Ctx, cart: OrderRow): Promise<void> {
     )
   }
 
+  const short = await stockShortfall(ctx, lines)
+  if (short) {
+    const fresh = await recalc(ctx, { ...cart, chat_step: 'browsing', payment_method: null })
+    return sendCartSummary(ctx, fresh, short)
+  }
   return finalize(ctx, cart, lines)
+}
+
+/** A message when the basket wants more than is in stock, else null. */
+async function stockShortfall(ctx: Ctx, lines: LineRow[]): Promise<string | null> {
+  const want = new Map<string, number>()
+  for (const l of lines) if (l.menu_item_id) want.set(l.menu_item_id, (want.get(l.menu_item_id) ?? 0) + l.quantity)
+  if (!want.size) return null
+  const { data } = await ctx.db
+    .from('menu_items')
+    .select('id, name, stock_qty')
+    .eq('account_id', ctx.accountId)
+    .in('id', [...want.keys()])
+  const short = ((data ?? []) as { id: string; name: string; stock_qty: number | null }[]).filter(
+    (m) => m.stock_qty !== null && m.stock_qty !== undefined && (want.get(m.id) ?? 0) > m.stock_qty,
+  )
+  if (!short.length) return null
+  const parts = short.map((m) => (m.stock_qty ? `only ${m.stock_qty} ${m.name} left` : `${m.name} is sold out`))
+  return `Sorry, ${parts.join(' and ')}. Please change your basket and place the order again.`
 }
 
 function whereText(cart: Pick<OrderRow, 'fulfilment' | 'address' | 'contact_phone' | 'location_lat'>): string {
@@ -1200,15 +1248,16 @@ async function loadItem(ctx: Ctx, itemId: string): Promise<MenuItemRow | null> {
   if (!/^[0-9a-f-]{36}$/i.test(itemId)) return null
   const { data } = await ctx.db
     .from('menu_items')
-    .select('id, category_id, name, description, price_minor, image_url, is_active, options')
+    .select('id, category_id, name, description, price_minor, image_url, is_active, options, stock_qty')
     .eq('id', itemId)
     .eq('account_id', ctx.accountId)
     .eq('is_active', true)
     .eq('is_medicine', false)
     .maybeSingle()
   if (!data) return null
-  const row = data as Omit<MenuItemRow, 'options'> & { options: unknown }
-  return { ...row, price_minor: Number(row.price_minor), options: readOptions(row.options) }
+  const row = data as Omit<MenuItemRow, 'options' | 'stock_qty'> & { options: unknown; stock_qty?: number | null }
+  if (row.stock_qty === 0) return null
+  return { ...row, price_minor: Number(row.price_minor), options: readOptions(row.options), stock_qty: row.stock_qty ?? null }
 }
 
 interface LastDelivery {

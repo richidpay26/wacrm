@@ -46,6 +46,7 @@ interface Item {
   sort_order: number;
   is_active: boolean;
   is_medicine: boolean;
+  stock_qty: number | null;
 }
 
 interface ChoiceDraft {
@@ -329,6 +330,11 @@ export default function MenuPage() {
                               {i.is_medicine && (
                                 <p className="text-xs font-medium text-status-warning">{t("medicineBadge")}</p>
                               )}
+                              {i.stock_qty !== null && i.stock_qty !== undefined && (
+                                <p className={cn("text-xs font-medium", i.stock_qty === 0 ? "text-destructive" : "text-muted-foreground")}>
+                                  {i.stock_qty === 0 ? t("soldOut") : t("inStock", { n: i.stock_qty })}
+                                </p>
+                              )}
                               {i.description && <p className="truncate text-sm text-muted-foreground">{i.description}</p>}
                               {i.options && (
                                 <p className="truncate text-xs text-muted-foreground">
@@ -494,6 +500,7 @@ function ItemDialog({
   const [imageUrl, setImageUrl] = useState<string | null>(value.image_url ?? null);
   const [active, setActive] = useState(value.is_active ?? true);
   const [medicine, setMedicine] = useState(value.is_medicine ?? false);
+  const [stock, setStock] = useState(value.stock_qty === null || value.stock_qty === undefined ? "" : String(value.stock_qty));
   const suspect = medicineSwitch && !medicine && looksLikeMedicine(name, description);
   const markMedicine = (v: boolean) => {
     setMedicine(v);
@@ -540,7 +547,7 @@ function ItemDialog({
       const options = filled.length
         ? { label: choiceLabel, choices: filled.map((c) => ({ name: c.name, extra: c.extra || "0" })) }
         : null;
-      const body = { category_id: categoryId, name, description, price, image_url: imageUrl, options, is_active: active && !medicine, is_medicine: medicine };
+      const body = { category_id: categoryId, name, description, price, image_url: imageUrl, options, is_active: active && !medicine, is_medicine: medicine, stock_qty: stock.trim() === "" ? null : stock.trim() };
       if (value.id) await send(`/api/ordering/items/${value.id}`, "PATCH", body);
       else await send("/api/ordering/items", "POST", body);
       await onSaved();
@@ -700,6 +707,18 @@ function ItemDialog({
               )}
             </div>
           )}
+          <div className="space-y-1.5">
+            <Label htmlFor="item-stock">{t("stock")}</Label>
+            <Input
+              id="item-stock"
+              inputMode="numeric"
+              value={stock}
+              onChange={(e) => setStock(e.target.value.replace(/[^0-9]/g, ""))}
+              placeholder={t("stockPlaceholder")}
+              className="w-36"
+            />
+            <p className="text-xs text-muted-foreground">{t("stockHint")}</p>
+          </div>
           <label className="flex items-center justify-between gap-3 rounded-md border border-border p-3">
             <span>
               <span className="block text-sm">{t("available")}</span>

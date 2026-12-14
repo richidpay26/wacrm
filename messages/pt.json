@@ -3323,7 +3323,12 @@
       "isMedicineHint": "Com ou sem receita. Fica na sua lista para a equipa, mas nunca é oferecido no WhatsApp.",
       "looksLikeMedicine": "Parece um medicamento. O WhatsApp não permite vendê-lo.",
       "markAsMedicine": "Marcar como medicamento",
-      "medicineNeverOffered": "Os medicamentos não podem ser oferecidos no WhatsApp."
+      "medicineNeverOffered": "Os medicamentos não podem ser oferecidos no WhatsApp.",
+      "soldOut": "Esgotado, não oferecido no WhatsApp",
+      "inStock": "{n} em estoque",
+      "stock": "Estoque",
+      "stockPlaceholder": "Não contado",
+      "stockHint": "Deixe vazio se não controla estoque. Cada pedido desconta e um pedido cancelado devolve. Em 0 aparece como esgotado e o WhatsApp deixa de oferecer."
     },
     "settings": {
       "readOnly": "Só administradores podem alterar estas configurações.",
