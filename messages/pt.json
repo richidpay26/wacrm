@@ -3658,7 +3658,8 @@
       "label": "Marcações",
       "schedule": "Agenda",
       "services": "Serviços",
-      "settings": "Definições"
+      "settings": "Definições",
+      "staff": "Equipe e salas"
     },
     "schedule": {
       "title": "Marcações",
@@ -3714,7 +3715,8 @@
       },
       "depositPaid": "Sinal de {amount} pago",
       "depositWaiting": "Sinal de {amount} ainda não pago. Horário reservado até {time}",
-      "depositUnpaid": "Sinal de {amount} não pago"
+      "depositUnpaid": "Sinal de {amount} não pago",
+      "withStaff": "com {name}"
     },
     "add": {
       "title": "Adicionar uma marcação",
@@ -3732,7 +3734,9 @@
       "note": "Nota",
       "cancel": "Cancelar",
       "save": "Adicionar marcação",
-      "saved": "Marcação adicionada."
+      "saved": "Marcação adicionada.",
+      "staff": "Com",
+      "anyone": "Qualquer um livre"
     },
     "services": {
       "title": "Serviços",
@@ -3823,6 +3827,31 @@
       "depositHold": "Reservar o horário enquanto pagam",
       "depositHoldHint": "O cliente recebe um link de pagamento. Se não pagar até lá, o horário fica livre para outros.",
       "depositExample": "Exemplo: um serviço de {price} precisa de um sinal de {amount} para ser marcado."
+    },
+    "staff": {
+      "title": "Equipe e salas",
+      "description": "As pessoas, cadeiras ou salas que fazem atendimentos. Cada uma atende um cliente por vez, então duas pessoas permitem dois agendamentos no mesmo horário. Os clientes escolhem com quem, ou qualquer um livre. Sem ninguém, vale o ajuste de \"atendimentos ao mesmo tempo\".",
+      "add": "Adicionar pessoa ou sala",
+      "empty": "Ninguém adicionado ainda. Os agendamentos usam o ajuste de \"atendimentos ao mesmo tempo\" até você adicionar alguém.",
+      "loadError": "Não foi possível carregar a equipe e as salas.",
+      "everyDay": "Todos os dias em que abre",
+      "allServices": "Todos os serviços",
+      "takesBookings": "{name} aceita agendamentos",
+      "edit": "Editar {name}",
+      "delete": "Remover {name}",
+      "deleteConfirm": "Remover {name}? Os agendamentos continuam na agenda.",
+      "editTitle": "Editar pessoa ou sala",
+      "newTitle": "Adicionar pessoa ou sala",
+      "dialogHint": "Os clientes veem este nome no WhatsApp ao escolher com quem agendar.",
+      "name": "Nome",
+      "namePlaceholder": "Dra. Ana, Cadeira 2, Sala A",
+      "nameHint": "Seja breve: o WhatsApp mostra até 24 caracteres.",
+      "days": "Dias em que aceita agendamentos",
+      "daysHint": "Dentro do horário das configurações de agendamento.",
+      "services": "Serviços que faz",
+      "servicesHint": "Deixe tudo desmarcado se faz todos os serviços.",
+      "cancel": "Cancelar",
+      "save": "Salvar"
     }
   }
 }

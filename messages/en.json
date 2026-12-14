@@ -3658,7 +3658,8 @@
       "label": "Bookings",
       "schedule": "Schedule",
       "services": "Services",
-      "settings": "Settings"
+      "settings": "Settings",
+      "staff": "Staff and rooms"
     },
     "schedule": {
       "title": "Bookings",
@@ -3714,7 +3715,8 @@
       },
       "depositPaid": "Deposit {amount} paid",
       "depositWaiting": "Deposit {amount} not paid yet. Time held until {time}",
-      "depositUnpaid": "Deposit {amount} not paid"
+      "depositUnpaid": "Deposit {amount} not paid",
+      "withStaff": "with {name}"
     },
     "add": {
       "title": "Add a booking",
@@ -3732,7 +3734,9 @@
       "note": "Note",
       "cancel": "Cancel",
       "save": "Add booking",
-      "saved": "Booking added."
+      "saved": "Booking added.",
+      "staff": "With",
+      "anyone": "Anyone free"
     },
     "services": {
       "title": "Services",
@@ -3823,6 +3827,31 @@
       "depositHold": "Hold the time while they pay",
       "depositHoldHint": "The customer gets a payment link. If they have not paid by then, the time is released for others.",
       "depositExample": "Example: a {price} service needs a {amount} deposit to be booked."
+    },
+    "staff": {
+      "title": "Staff and rooms",
+      "description": "The people, chairs or rooms that take appointments. Each one sees one customer at a time, so two people means two bookings can share a time. Customers choose who they want, or anyone free. With none added, booking uses the \"appointments at the same time\" setting.",
+      "add": "Add person or room",
+      "empty": "Nobody added yet. Booking uses your \"appointments at the same time\" setting until you add someone.",
+      "loadError": "Couldn't load staff and rooms.",
+      "everyDay": "Every day you are open",
+      "allServices": "All services",
+      "takesBookings": "{name} takes bookings",
+      "edit": "Edit {name}",
+      "delete": "Remove {name}",
+      "deleteConfirm": "Remove {name}? Their bookings stay on the schedule.",
+      "editTitle": "Edit person or room",
+      "newTitle": "Add person or room",
+      "dialogHint": "Customers see this name in WhatsApp when they choose who to book with.",
+      "name": "Name",
+      "namePlaceholder": "Dr Ama, Chair 2, Room A",
+      "nameHint": "Keep it short: WhatsApp shows up to 24 characters.",
+      "days": "Days they take bookings",
+      "daysHint": "Within your opening hours from Booking settings.",
+      "services": "Services they do",
+      "servicesHint": "Leave all unticked if they do every service.",
+      "cancel": "Cancel",
+      "save": "Save"
     }
   }
 }

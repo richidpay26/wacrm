@@ -100,3 +100,88 @@ export function whenLabel(at: Date | string, tz: string): string {
   const d = typeof at === 'string' ? new Date(at) : at
   return `${dayLabel(localDate(d, tz))} at ${timeLabel(d, tz)}`
 }
+
+// ------------------------------------------------------------------
+// Staff and rooms
+// ------------------------------------------------------------------
+
+export interface StaffRule {
+  id: string
+  name: string
+  /** Days this person takes bookings, inside the business's opening hours. */
+  days: readonly Weekday[]
+}
+
+export interface StaffBusy extends Busy {
+  staff_id: string | null
+}
+
+/** The business's hours, kept only on the days this person works. */
+function hoursFor(hours: OpeningHours, days: readonly Weekday[]): OpeningHours {
+  const out: OpeningHours = {}
+  for (const d of days) if (hours[d]?.length) out[d] = hours[d]
+  return out
+}
+
+export interface StaffSlot {
+  start: Date
+  /** Who can take it, in staff order. */
+  staffIds: string[]
+}
+
+/**
+ * Start times on `ymd` when someone is free. Each person sees one
+ * customer at a time. `staff` is everyone active (bookings without a
+ * person, made before staff were added, still use up one place);
+ * `eligible` is who may do this service; `pick` narrows to one person.
+ */
+export function staffFreeSlots(
+  rules: SlotRules,
+  ymd: string,
+  duration: number,
+  staff: readonly StaffRule[],
+  eligible: readonly string[],
+  busy: readonly StaffBusy[],
+  now: Date,
+  pick: string | null = null,
+): StaffSlot[] {
+  const freeBy = new Map<string, Set<number>>()
+  for (const s of staff) {
+    const own = busy.filter((b) => b.staff_id === s.id)
+    const times = freeSlots({ ...rules, capacity: 1, hours: hoursFor(rules.hours, s.days) }, ymd, duration, own, now)
+    freeBy.set(s.id, new Set(times.map((t) => t.getTime())))
+  }
+  const unassigned = busy.filter((b) => !b.staff_id).map((b) => [Date.parse(b.starts_at), Date.parse(b.ends_at)] as const)
+  const wanted = staff.filter((s) => eligible.includes(s.id) && (!pick || s.id === pick))
+  const starts = new Set<number>()
+  for (const s of wanted) for (const t of freeBy.get(s.id) ?? []) starts.add(t)
+  const out: StaffSlot[] = []
+  for (const t of [...starts].sort((a, b) => a - b)) {
+    const end = t + duration * 60_000
+    const loose = unassigned.filter(([bs, be]) => bs < end && be > t).length
+    const freeNow = staff.filter((s) => freeBy.get(s.id)?.has(t)).length
+    if (freeNow - loose < 1) continue
+    const staffIds = wanted.filter((s) => freeBy.get(s.id)?.has(t)).map((s) => s.id)
+    if (staffIds.length) out.push({ start: new Date(t), staffIds })
+  }
+  return out
+}
+
+export function staffFreeDays(
+  rules: SlotRules,
+  duration: number,
+  staff: readonly StaffRule[],
+  eligible: readonly string[],
+  busy: readonly StaffBusy[],
+  now: Date,
+  pick: string | null = null,
+): { day: string; count: number }[] {
+  const today = localDate(now, rules.tz)
+  const out: { day: string; count: number }[] = []
+  for (let i = 0; i < rules.maxDaysAhead; i++) {
+    const day = addDays(today, i)
+    const count = staffFreeSlots(rules, day, duration, staff, eligible, busy, now, pick).length
+    if (count > 0) out.push({ day, count })
+  }
+  return out
+}

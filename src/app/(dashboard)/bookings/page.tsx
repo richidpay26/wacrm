@@ -29,6 +29,7 @@ import {
   type Booking,
   type BookingStatus,
   type Service,
+  type Staff,
 } from "@/components/bookings/shared";
 
 const SELECT = "h-9 w-full rounded-lg border border-input bg-transparent px-2.5 text-sm";
@@ -64,6 +65,7 @@ export default function BookingsPage() {
   const [enabled, setEnabled] = useState<boolean | null>(null);
   const [currency, setCurrency] = useState("USD");
   const [services, setServices] = useState<Service[]>([]);
+  const [staff, setStaff] = useState<Staff[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
 
@@ -96,6 +98,10 @@ export default function BookingsPage() {
     fetch("/api/bookings/services", { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : null))
       .then((j) => alive && j && setServices((j.data as Service[]).filter((s) => s.is_active)))
+      .catch(() => undefined);
+    fetch("/api/bookings/staff", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => alive && j && setStaff((j.data as Staff[]).filter((s) => s.is_active)))
       .catch(() => undefined);
     return () => {
       alive = false;
@@ -215,6 +221,7 @@ export default function BookingsPage() {
       {adding && (
         <AddDialog
           services={services}
+          staff={staff}
           day={day}
           onClose={() => setAdding(false)}
           onSaved={async (d) => {
@@ -246,7 +253,9 @@ function BookingRow({
   onAct: (b: Booking, a: Action) => void;
 }) {
   const t = useTranslations("Bookings.schedule");
-  const details = [b.service_name, `B${b.booking_number}`];
+  const details = [b.service_name, b.staff_name ? t("withStaff", { name: b.staff_name }) : null, `B${b.booking_number}`].filter(
+    Boolean,
+  );
   return (
     <li className="flex flex-wrap items-start gap-x-6 gap-y-3 p-4">
       <div className="w-28 shrink-0 tabular-nums">
@@ -311,11 +320,13 @@ function BookingRow({
 
 function AddDialog({
   services,
+  staff,
   day: initialDay,
   onClose,
   onSaved,
 }: {
   services: Service[];
+  staff: Staff[];
   day: string;
   onClose: () => void;
   onSaved: (day: string) => Promise<void>;
@@ -330,11 +341,14 @@ function AddDialog({
   const [phone, setPhone] = useState("");
   const [note, setNote] = useState("");
   const [saving, setSaving] = useState(false);
+  const [staffId, setStaffId] = useState("");
+  const eligible = staff.filter((s) => !s.service_ids.length || s.service_ids.includes(serviceId));
+  const who = eligible.some((s) => s.id === staffId) ? staffId : "";
 
   useEffect(() => {
     let alive = true;
     if (!serviceId || !day) return;
-    fetch(`/api/bookings/slots?service=${serviceId}&day=${day}`, { cache: "no-store" })
+    fetch(`/api/bookings/slots?service=${serviceId}&day=${day}${who ? `&staff=${who}` : ""}`, { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : { data: [] }))
       .then((j: { data: string[] }) => {
         if (!alive) return;
@@ -345,12 +359,20 @@ function AddDialog({
     return () => {
       alive = false;
     };
-  }, [serviceId, day]);
+  }, [serviceId, day, who]);
 
   async function save() {
     setSaving(true);
     try {
-      await send("/api/bookings", "POST", { service_id: serviceId, day, time, customer_name: name, customer_phone: phone, note });
+      await send("/api/bookings", "POST", {
+        service_id: serviceId,
+        staff_id: who || null,
+        day,
+        time,
+        customer_name: name,
+        customer_phone: phone,
+        note,
+      });
       toast.success(t("saved"));
       await onSaved(day);
     } catch (e) {
@@ -379,6 +401,19 @@ function AddDialog({
               ))}
             </select>
           </div>
+          {eligible.length > 0 && (
+            <div className="space-y-1.5">
+              <Label htmlFor="bk-staff">{t("staff")}</Label>
+              <select id="bk-staff" className={SELECT} value={who} onChange={(e) => setStaffId(e.target.value)}>
+                <option value="">{t("anyone")}</option>
+                {eligible.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
               <Label htmlFor="bk-day">{t("day")}</Label>

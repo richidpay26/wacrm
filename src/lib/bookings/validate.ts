@@ -210,3 +210,42 @@ export function parseService(body: Record<string, unknown>, partial = false): Re
   } else if (!partial) out.sort_order = 0
   return { ok: true, value: out }
 }
+
+const DAY_KEYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] as const
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+export interface StaffInput {
+  name: string
+  work_days: string[]
+  service_ids: string[]
+  is_active: boolean
+  sort_order: number
+}
+
+/** A person or room that takes appointments. */
+export function parseStaff(body: Record<string, unknown>, partial = false): Result<Partial<StaffInput>> {
+  const out: Partial<StaffInput> = {}
+  if (!partial || 'name' in body) {
+    const name = str(body.name)
+    if (!name || name.length > 40) return { ok: false, error: 'Enter a name (up to 40 characters).' }
+    out.name = name
+  }
+  if (!partial || 'work_days' in body) {
+    const raw = Array.isArray(body.work_days) ? body.work_days : []
+    const days = DAY_KEYS.filter((d) => raw.includes(d))
+    if (!days.length) return { ok: false, error: 'Choose at least one day they take bookings.' }
+    out.work_days = [...days]
+  }
+  if (!partial || 'service_ids' in body) {
+    const raw = Array.isArray(body.service_ids) ? body.service_ids : []
+    if (raw.some((v) => typeof v !== 'string' || !UUID_RE.test(v))) return { ok: false, error: 'Choose services from the list.' }
+    out.service_ids = [...new Set(raw as string[])].slice(0, 100)
+  }
+  if (!partial || 'is_active' in body) out.is_active = body.is_active !== false
+  if ('sort_order' in body) {
+    const s = int(body.sort_order)
+    if (!inRange(s, 0, 10000)) return { ok: false, error: 'Order must be a whole number.' }
+    out.sort_order = s
+  } else if (!partial) out.sort_order = 0
+  return { ok: true, value: out }
+}

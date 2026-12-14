@@ -59,6 +59,7 @@ function fakeDb() {
     from,
     rpc: async (name: string, a: Record<string, unknown>) => {
       if (name === 'confirm_booking_deposit') return confirmDeposit(String(a.p_account_id), String(a.p_payment_request_id))
+      if (name === 'book_staff_slot') return bookStaff(a)
       if (name !== 'book_slot') return { data: null, error: null }
       const start = new Date(String(a.p_starts_at))
       const end = new Date(start.getTime() + Number(a.p_duration) * 60_000)
@@ -78,6 +79,36 @@ function fakeDb() {
       return { data: id, error: null }
     },
   }
+}
+
+const live = (r: Row) =>
+  ['pending', 'confirmed'].includes(String(r.status)) || (r.status === 'awaiting_deposit' && String(r.hold_expires_at) > new Date().toISOString())
+
+/** Mirrors book_staff_slot (migration 083). */
+function bookStaff(a: Record<string, unknown>) {
+  const start = new Date(String(a.p_starts_at)).toISOString()
+  const end = new Date(Date.parse(start) + Number(a.p_duration) * 60_000).toISOString()
+  const overlaps = (r: Row) => r.account_id === a.p_account_id && live(r) && String(r.starts_at) < end && String(r.ends_at) > start
+  const staffFree = (id: unknown) => !tables.bookings.some((r) => r.staff_id === id && overlaps(r))
+  const staff = (tables.booking_staff ?? []).filter((s) => s.account_id === a.p_account_id && s.is_active)
+  const room = staff.filter((s) => staffFree(s.id)).length - tables.bookings.filter((r) => !r.staff_id && overlaps(r)).length
+  if (room < 1) return { data: null, error: null }
+  for (const id of a.p_staff_ids as string[]) {
+    const person = staff.find((s) => s.id === id)
+    if (!person || !staffFree(id)) continue
+    const settings = tables.booking_settings.find((r) => r.account_id === a.p_account_id)!
+    settings.last_booking_number = Number(settings.last_booking_number ?? 0) + 1
+    const bid = newId()
+    tables.bookings.push({
+      id: bid, account_id: a.p_account_id, booking_number: settings.last_booking_number, contact_id: a.p_contact_id,
+      conversation_id: a.p_conversation_id, service_id: a.p_service_id, service_name: a.p_service_name,
+      duration_minutes: a.p_duration, starts_at: start, ends_at: end, status: a.p_status, customer_name: a.p_customer_name,
+      customer_phone: a.p_customer_phone, cancelled_by: null, reminder_status: null, deposit_minor: Number(a.p_deposit_minor ?? 0),
+      deposit_paid_at: null, payment_request_id: null, hold_expires_at: null, staff_id: person.id, staff_name: person.name,
+    })
+    return { data: bid, error: null }
+  }
+  return { data: null, error: null }
 }
 
 /** Mirrors booking_places_taken (migration 081). */
@@ -201,6 +232,7 @@ beforeEach(() => {
   tables.whatsapp_config = [{ account_id: ACC, user_id: 'owner' }]
   tables.payment_requests = []
   tables.payment_configs = []
+  tables.booking_staff = []
   linkWorks = true
 })
 
@@ -472,5 +504,86 @@ describe('deposits', () => {
     const r = await applyBookingAction(db, { accountId: ACC, bookingId: String(tables.bookings[0].id), action: 'confirm', actorUserId: 'agent' })
     expect(r.status).toBe('confirmed')
     expect(tables.bookings[0].hold_expires_at).toBeNull()
+  })
+})
+
+describe('staff and rooms', () => {
+  const CHECKUP = '11111111-1111-4111-8111-111111111111'
+  const WHITENING = '22222222-2222-4222-8222-222222222222'
+  const AMA = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
+  const KOJO = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
+  const staff = () => {
+    tables.booking_staff = [
+      { id: AMA, account_id: ACC, name: 'Dr Ama', work_days: ['mon'], service_ids: [], is_active: true },
+      { id: KOJO, account_id: ACC, name: 'Dr Kojo', work_days: ['mon', 'tue'], service_ids: [CHECKUP], is_active: true },
+    ]
+  }
+
+  it('asks who the customer wants when more than one person does the service', async () => {
+    staff()
+    await tap(`bk:svc:${CHECKUP}`)
+    expect(last().kind).toBe('list')
+    expect(last().ids).toEqual(['bk:stf:any', `bk:stf:${AMA}`, `bk:stf:${KOJO}`])
+  })
+
+  it('shows only the chosen person’s days and books them', async () => {
+    staff()
+    await tap(`bk:svc:${CHECKUP}`)
+    await tap(`bk:stf:${AMA}`)
+    expect(last().ids).toEqual(['bk:day:2026-12-14'])
+    expect(last().body).toContain('with Dr Ama')
+    await tap('bk:day:2026-12-14')
+    await tap(last().ids[0])
+    expect(last().body).toContain('With Dr Ama')
+    await tap('bk:ok')
+    expect(tables.bookings[0]).toMatchObject({ staff_id: AMA, staff_name: 'Dr Ama', status: 'confirmed' })
+    expect(last().body).toContain('with Dr Ama')
+  })
+
+  it('"anyone" lets two people take the same time, then the time is full', async () => {
+    staff()
+    for (const n of [1, 2]) {
+      await tap(`bk:svc:${CHECKUP}`, n)
+      await tap('bk:stf:any', n)
+      await tap('bk:day:2026-12-14', n)
+      expect(last().ids[0]).toBe('bk:slot:' + Date.UTC(2026, 11, 14, 9))
+      await tap(last().ids[0], n)
+      await tap('bk:ok', n)
+    }
+    expect(tables.bookings.map((b) => b.staff_id).sort()).toEqual([AMA, KOJO].sort())
+    tables.contacts.push({ id: 'contact-3', account_id: ACC, name: 'Esi', phone: '233200000003' })
+    tables.conversations.push({ id: 'conv-3', account_id: ACC, contact_id: 'contact-3', last_inbound_at: new Date().toISOString() })
+    await tap(`bk:svc:${CHECKUP}`, 3)
+    await tap('bk:stf:any', 3)
+    await tap('bk:day:2026-12-14', 3)
+    expect(last().ids).not.toContain('bk:slot:' + Date.UTC(2026, 11, 14, 9))
+  })
+
+  it('goes straight to days when only one person does the service', async () => {
+    staff()
+    tables.booking_staff[1].service_ids = [CHECKUP]
+    await tap(`bk:svc:${WHITENING}`)
+    expect(last().ids).toEqual(['bk:day:2026-12-14'])
+    await tap('bk:day:2026-12-14')
+    await tap(last().ids[0])
+    await tap('bk:ok')
+    expect(tables.bookings[0]).toMatchObject({ staff_id: AMA, service_name: 'Whitening' })
+  })
+
+  it('an older booking without a person still takes one place', async () => {
+    staff()
+    tables.bookings.push({
+      id: newId(), account_id: ACC, booking_number: 99, contact_id: null, service_name: 'Check-up', duration_minutes: 30,
+      starts_at: '2026-12-14T09:00:00.000Z', ends_at: '2026-12-14T09:30:00.000Z', status: 'confirmed', staff_id: null,
+    })
+    await tap(`bk:svc:${CHECKUP}`)
+    await tap('bk:stf:any')
+    await tap('bk:day:2026-12-14')
+    await tap(last().ids[0])
+    await tap('bk:ok')
+    await tap(`bk:svc:${CHECKUP}`, 2)
+    await tap('bk:stf:any', 2)
+    await tap('bk:day:2026-12-14', 2)
+    expect(last().ids).not.toContain('bk:slot:' + Date.UTC(2026, 11, 14, 9))
   })
 })

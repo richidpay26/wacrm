@@ -3658,7 +3658,8 @@
       "label": "예약",
       "schedule": "일정",
       "services": "서비스",
-      "settings": "설정"
+      "settings": "설정",
+      "staff": "직원 및 공간"
     },
     "schedule": {
       "title": "예약",
@@ -3714,7 +3715,8 @@
       },
       "depositPaid": "예약금 {amount} 결제됨",
       "depositWaiting": "예약금 {amount} 미결제. {time}까지 시간 보류",
-      "depositUnpaid": "예약금 {amount} 미결제"
+      "depositUnpaid": "예약금 {amount} 미결제",
+      "withStaff": "{name} 담당"
     },
     "add": {
       "title": "예약 추가",
@@ -3732,7 +3734,9 @@
       "note": "메모",
       "cancel": "취소",
       "save": "예약 추가",
-      "saved": "예약을 추가했습니다."
+      "saved": "예약을 추가했습니다.",
+      "staff": "담당",
+      "anyone": "가능한 누구나"
     },
     "services": {
       "title": "서비스",
@@ -3823,6 +3827,31 @@
       "depositHold": "결제하는 동안 시간 보류",
       "depositHoldHint": "고객에게 결제 링크가 전송됩니다. 그때까지 결제하지 않으면 시간이 다른 사람에게 열립니다.",
       "depositExample": "예: {price} 서비스는 예약하려면 {amount} 예약금이 필요합니다."
+    },
+    "staff": {
+      "title": "직원 및 공간",
+      "description": "예약을 받는 사람, 의자 또는 방입니다. 각자 한 번에 한 명의 고객만 응대하므로 두 명이면 같은 시간에 두 건을 예약할 수 있습니다. 고객은 원하는 담당자나 가능한 누구나를 선택합니다. 아무도 추가하지 않으면 \"동시 예약 수\" 설정이 사용됩니다.",
+      "add": "사람 또는 공간 추가",
+      "empty": "아직 추가된 사람이 없습니다. 추가하기 전까지는 \"동시 예약 수\" 설정이 사용됩니다.",
+      "loadError": "직원 및 공간을 불러오지 못했습니다.",
+      "everyDay": "영업하는 모든 날",
+      "allServices": "모든 서비스",
+      "takesBookings": "{name} 예약 받기",
+      "edit": "{name} 편집",
+      "delete": "{name} 삭제",
+      "deleteConfirm": "{name}을(를) 삭제할까요? 기존 예약은 일정에 남습니다.",
+      "editTitle": "사람 또는 공간 편집",
+      "newTitle": "사람 또는 공간 추가",
+      "dialogHint": "고객이 WhatsApp에서 담당자를 고를 때 이 이름을 봅니다.",
+      "name": "이름",
+      "namePlaceholder": "김 원장, 2번 의자, A실",
+      "nameHint": "짧게 쓰세요: WhatsApp은 24자까지 표시합니다.",
+      "days": "예약을 받는 요일",
+      "daysHint": "예약 설정의 영업시간 안에서 적용됩니다.",
+      "services": "담당 서비스",
+      "servicesHint": "모든 서비스를 담당하면 모두 선택하지 마세요.",
+      "cancel": "취소",
+      "save": "저장"
     }
   }
 }

@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils";
 const TABS = [
   { href: "/bookings", key: "schedule" },
   { href: "/bookings/services", key: "services" },
+  { href: "/bookings/staff", key: "staff" },
   { href: "/bookings/settings", key: "settings" },
 ] as const;
 

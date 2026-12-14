@@ -3658,7 +3658,8 @@
       "label": "Reservas",
       "schedule": "Agenda",
       "services": "Servicios",
-      "settings": "Ajustes"
+      "settings": "Ajustes",
+      "staff": "Personal y salas"
     },
     "schedule": {
       "title": "Reservas",
@@ -3714,7 +3715,8 @@
       },
       "depositPaid": "Depósito de {amount} pagado",
       "depositWaiting": "Depósito de {amount} sin pagar. Hora reservada hasta las {time}",
-      "depositUnpaid": "Depósito de {amount} sin pagar"
+      "depositUnpaid": "Depósito de {amount} sin pagar",
+      "withStaff": "con {name}"
     },
     "add": {
       "title": "Añadir una reserva",
@@ -3732,7 +3734,9 @@
       "note": "Nota",
       "cancel": "Cancelar",
       "save": "Añadir reserva",
-      "saved": "Reserva añadida."
+      "saved": "Reserva añadida.",
+      "staff": "Con",
+      "anyone": "Cualquiera libre"
     },
     "services": {
       "title": "Servicios",
@@ -3823,6 +3827,31 @@
       "depositHold": "Reservar la hora mientras pagan",
       "depositHoldHint": "El cliente recibe un enlace de pago. Si no ha pagado en ese tiempo, la hora queda libre para otros.",
       "depositExample": "Ejemplo: un servicio de {price} necesita un depósito de {amount} para reservarse."
+    },
+    "staff": {
+      "title": "Personal y salas",
+      "description": "Las personas, sillas o salas que atienden citas. Cada una atiende a un cliente a la vez, así que dos personas permiten dos reservas a la misma hora. Los clientes eligen con quién, o cualquiera libre. Sin nadie añadido, se usa el ajuste de \"citas a la vez\".",
+      "add": "Añadir persona o sala",
+      "empty": "Aún no hay nadie. Las reservas usan tu ajuste de \"citas a la vez\" hasta que añadas a alguien.",
+      "loadError": "No se pudo cargar el personal y las salas.",
+      "everyDay": "Todos los días que abres",
+      "allServices": "Todos los servicios",
+      "takesBookings": "{name} acepta reservas",
+      "edit": "Editar {name}",
+      "delete": "Quitar {name}",
+      "deleteConfirm": "¿Quitar a {name}? Sus reservas siguen en la agenda.",
+      "editTitle": "Editar persona o sala",
+      "newTitle": "Añadir persona o sala",
+      "dialogHint": "Los clientes ven este nombre en WhatsApp al elegir con quién reservar.",
+      "name": "Nombre",
+      "namePlaceholder": "Dra. Ana, Silla 2, Sala A",
+      "nameHint": "Que sea corto: WhatsApp muestra hasta 24 caracteres.",
+      "days": "Días en que acepta reservas",
+      "daysHint": "Dentro de tu horario de los ajustes de reservas.",
+      "services": "Servicios que hace",
+      "servicesHint": "Deja todo sin marcar si hace todos los servicios.",
+      "cancel": "Cancelar",
+      "save": "Guardar"
     }
   }
 }

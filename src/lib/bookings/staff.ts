@@ -7,7 +7,7 @@
 import { engineSendText } from '@/lib/flows/meta-send'
 import { engineSendTemplate } from '@/lib/automations/meta-send'
 import { isValidTimeZone } from '@/lib/ordering/hours'
-import { bookingRef, openingWord } from './chat'
+import { bookingRef, eligibleStaff, loadStaff, openingWord } from './chat'
 import { whenLabel } from './slots'
 import type { BookingSettings } from './validate'
 
@@ -138,7 +138,7 @@ export function phoneDigits(v: string): string {
  */
 export async function createStaffBooking(
   db: Db,
-  a: { accountId: string; serviceId: string; startsAt: Date; name: string; phone: string; note: string },
+  a: { accountId: string; serviceId: string; startsAt: Date; name: string; phone: string; note: string; staffId?: string | null },
 ): Promise<{ id: string; booking_number: number }> {
   const { data: service } = await db
     .from('booking_services')
@@ -162,7 +162,11 @@ export async function createStaffBooking(
     contactId = match?.id ?? null
   }
 
-  const { data: id, error } = await db.rpc('book_slot', {
+  // With staff, book the chosen person (or the first free one who does the service).
+  const people = await loadStaff(db, a.accountId)
+  const eligible = eligibleStaff(people, service.id)
+  if (a.staffId && !eligible.includes(a.staffId)) throw new BookingError('Choose someone who does this service.')
+  const common = {
     p_account_id: a.accountId,
     p_contact_id: contactId,
     p_conversation_id: null,
@@ -175,8 +179,15 @@ export async function createStaffBooking(
     p_customer_phone: a.phone,
     p_note: a.note,
     p_source: 'staff',
-    p_capacity: settings?.capacity ?? 1,
-  })
+  }
+  const { data: id, error } = eligible.length
+    ? await db.rpc('book_staff_slot', {
+        ...common,
+        p_staff_ids: a.staffId ? [a.staffId] : eligible,
+        p_deposit_minor: 0,
+        p_hold_minutes: null,
+      })
+    : await db.rpc('book_slot', { ...common, p_capacity: settings?.capacity ?? 1 })
   if (error) throw error
   if (!id) throw new BookingError('That time is already full.', 409)
   const { data: row } = await db.from('bookings').select('booking_number').eq('id', id).maybeSingle()

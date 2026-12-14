@@ -30,6 +30,17 @@ export interface Booking {
   deposit_minor: number;
   deposit_paid_at: string | null;
   hold_expires_at: string | null;
+  staff_id: string | null;
+  staff_name: string;
+}
+
+export interface Staff {
+  id: string;
+  name: string;
+  work_days: string[];
+  service_ids: string[];
+  is_active: boolean;
+  sort_order: number;
 }
 
 export async function send(url: string, method: string, body?: unknown) {
