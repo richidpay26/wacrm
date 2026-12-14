@@ -3853,5 +3853,78 @@
       "cancel": "Cancelar",
       "save": "Guardar"
     }
+  },
+  "Welcome": {
+    "title": "Configura tu negocio",
+    "intro": "Dinos qué tipo de negocio es. Configuramos los pedidos o las reservas por WhatsApp a tu medida, con las palabras que esperan tus clientes. Puedes cambiarlo todo después.",
+    "businessName": "Nombre del negocio",
+    "kindQuestion": "¿Qué tipo de negocio es?",
+    "currency": "Moneda",
+    "currencyHint": "Se usa para precios, pedidos y pagos.",
+    "timezone": "Zona horaria",
+    "fee": "La comisión de la plataforma es el {percent}% de los pedidos de WhatsApp completados, facturada cada mes.",
+    "save": "Configurar mi negocio",
+    "saveError": "No se pudo configurar el negocio.",
+    "alreadyTitle": "Tu negocio ya está configurado",
+    "alreadyBody": "Esta cuenta ya está configurada. Pide al equipo de la plataforma si necesitas cambiar el tipo de negocio.",
+    "toDashboard": "Ir al panel",
+    "doneTitle": "Ya está configurado",
+    "doneIntro": "Ahora, unos pasos para empezar a recibir pedidos o reservas por WhatsApp.",
+    "kinds": {
+      "restaurant": {
+        "label": "Restaurante",
+        "description": "Pedidos de comida por WhatsApp con menú, tablero de cocina, repartidores y entrega."
+      },
+      "shop": {
+        "label": "Tienda",
+        "description": "Pedidos de productos por WhatsApp con catálogo, existencias y entrega o recogida."
+      },
+      "pharmacy": {
+        "label": "Farmacia",
+        "description": "Pedidos de productos que no son medicamentos. Los medicamentos nunca se venden por WhatsApp; tu equipo gestiona las fotos de recetas."
+      },
+      "appointments": {
+        "label": "Citas",
+        "description": "Para clínicas, salones y otras reservas: el cliente elige servicio, persona y hora libre, con recordatorios y depósitos."
+      },
+      "crm": {
+        "label": "Otro tipo",
+        "description": "Bandeja compartida, contactos, embudos, difusiones y automatizaciones, sin pedidos ni reservas."
+      }
+    },
+    "steps": {
+      "connect": {
+        "title": "Conecta WhatsApp",
+        "body": "Vincula tu número de WhatsApp Business para que los mensajes lleguen a tu bandeja."
+      },
+      "menu": {
+        "title": "Añade tu menú",
+        "body": "Categorías, platos, precios y fotos que los clientes ven en WhatsApp."
+      },
+      "products": {
+        "title": "Añade tus productos",
+        "body": "Categorías, productos, precios, fotos y existencias que los clientes ven en WhatsApp."
+      },
+      "turnOnOrdering": {
+        "title": "Activa los pedidos",
+        "body": "Define tu horario, el costo de envío y las palabras que abren el menú, y activa los pedidos."
+      },
+      "services": {
+        "title": "Añade tus servicios",
+        "body": "Lo que se puede reservar, cuánto dura y el precio."
+      },
+      "turnOnBookings": {
+        "title": "Activa las reservas",
+        "body": "Define tu horario, depósitos y recordatorios, y activa las reservas."
+      },
+      "contacts": {
+        "title": "Añade tus contactos",
+        "body": "Importa una lista o añade a las personas con las que hablas por WhatsApp."
+      },
+      "payments": {
+        "title": "Cobra en línea (opcional)",
+        "body": "Conecta Paystack para que los clientes paguen con tarjeta o dinero móvil."
+      }
+    }
   }
 }

@@ -3853,5 +3853,78 @@
       "cancel": "Cancel",
       "save": "Save"
     }
+  },
+  "Welcome": {
+    "title": "Set up your business",
+    "intro": "Tell us what kind of business this is. We set up WhatsApp ordering or booking to match, with words your customers expect. You can change everything later.",
+    "businessName": "Business name",
+    "kindQuestion": "What kind of business is it?",
+    "currency": "Currency",
+    "currencyHint": "Used for prices, orders and payments.",
+    "timezone": "Timezone",
+    "fee": "The platform fee is {percent}% of completed WhatsApp orders, billed monthly.",
+    "save": "Set up my business",
+    "saveError": "Couldn't set up the business.",
+    "alreadyTitle": "Your business is set up",
+    "alreadyBody": "This account is already set up. Ask the platform team if you need to change the kind of business.",
+    "toDashboard": "Go to the dashboard",
+    "doneTitle": "You're set up",
+    "doneIntro": "Next, a few steps to start taking orders or bookings in WhatsApp.",
+    "kinds": {
+      "restaurant": {
+        "label": "Restaurant",
+        "description": "Food ordering in WhatsApp with a menu, kitchen board, riders and delivery."
+      },
+      "shop": {
+        "label": "Shop or store",
+        "description": "Product ordering in WhatsApp with a catalogue, stock counts and delivery or pickup."
+      },
+      "pharmacy": {
+        "label": "Pharmacy",
+        "description": "Orders for non-medicine products. Medicines are never sold in WhatsApp; your team handles prescription photos."
+      },
+      "appointments": {
+        "label": "Appointments",
+        "description": "For clinics, salons and other bookings: customers pick a service, a person and a free time, with reminders and deposits."
+      },
+      "crm": {
+        "label": "Something else",
+        "description": "Shared inbox, contacts, pipelines, broadcasts and automations, without ordering or booking."
+      }
+    },
+    "steps": {
+      "connect": {
+        "title": "Connect WhatsApp",
+        "body": "Link your WhatsApp Business number so messages arrive in your inbox."
+      },
+      "menu": {
+        "title": "Add your menu",
+        "body": "Categories, dishes, prices and photos customers see in WhatsApp."
+      },
+      "products": {
+        "title": "Add your products",
+        "body": "Categories, products, prices, photos and stock customers see in WhatsApp."
+      },
+      "turnOnOrdering": {
+        "title": "Turn on ordering",
+        "body": "Set your opening hours, delivery fee and the words that open the menu, then switch ordering on."
+      },
+      "services": {
+        "title": "Add your services",
+        "body": "What customers can book, how long it takes and the price."
+      },
+      "turnOnBookings": {
+        "title": "Turn on booking",
+        "body": "Set your opening hours, deposits and reminders, then switch booking on."
+      },
+      "contacts": {
+        "title": "Add your contacts",
+        "body": "Import a list or add the people you talk to on WhatsApp."
+      },
+      "payments": {
+        "title": "Take payments online (optional)",
+        "body": "Connect Paystack so customers can pay by card or mobile money."
+      }
+    }
   }
 }

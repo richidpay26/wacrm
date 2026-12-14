@@ -9,6 +9,8 @@ export interface AccountPlan {
   /** Words on the order screens; missing in older cached answers (restaurant). */
   ordering_vocab?: OrderingVocabKey;
   is_platform_admin: boolean;
+  /** A new owner who has not set up their business yet (see /welcome). */
+  needs_setup?: boolean;
 }
 
 const KEY = "wacrm:plan:";

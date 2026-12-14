@@ -90,46 +90,7 @@ export async function createBusiness(
     accountId = (profile?.account_id as string | null) ?? null
     if (!accountId) throw new Error('the new user has no account (handle_new_user did not run)')
 
-    const { error: aErr } = await db
-      .from('accounts')
-      .update({ name: input.business_name, default_currency: input.currency })
-      .eq('id', accountId)
-    if (aErr) throw aErr
-    const { error: planErr } = await db.from('account_plans').insert({
-      account_id: accountId,
-      business_type: input.business_type,
-      commission_bps: input.commission_bps,
-      created_by: createdBy,
-    })
-    if (planErr) throw planErr
-    const preset = presetFor(input.business_type)
-    if (preset.ordering) {
-      const { error: oErr } = await db.from('ordering_settings').insert({
-        account_id: accountId,
-        business_name: input.business_name,
-        currency: input.currency,
-        timezone: input.timezone,
-        trigger_keywords: preset.triggerKeywords,
-        is_enabled: false,
-      })
-      if (oErr) throw oErr
-    }
-    if (preset.bookings) {
-      const { error: bErr } = await db.from('booking_settings').insert({
-        account_id: accountId,
-        business_name: input.business_name,
-        currency: input.currency,
-        timezone: input.timezone,
-        is_enabled: false,
-      })
-      if (bErr) throw bErr
-    }
-    for (const slug of preset.starterFlows) {
-      const template = getFlowTemplate(slug)
-      if (!template) continue
-      const res = await cloneFlowTemplate(db, { userId, accountId, template })
-      if ('error' in res) throw new Error(`starter flow ${slug}: ${res.error}`)
-    }
+    await setUpAccount(db, { accountId, userId, createdBy, input })
     return { accountId, link: await setupLink(db, input.owner_email) }
   } catch (err) {
     // accounts.owner_user_id is ON DELETE RESTRICT: remove the account
@@ -138,4 +99,93 @@ export async function createBusiness(
     await db.auth.admin.deleteUser(userId)
     throw err
   }
+}
+
+export interface AccountSetup {
+  business_name: string
+  business_type: BusinessType
+  commission_bps: number
+  currency: string
+  timezone: string
+}
+
+/**
+ * Name the account, attach its plan and prefill the preset's ordering or
+ * booking settings and starter flows. Used by the platform console and by
+ * self-serve sign-up. The plan row goes in first, so a second run fails
+ * on it instead of doubling the setup.
+ */
+export async function setUpAccount(
+  db: SupabaseClient,
+  a: { accountId: string; userId: string; createdBy: string | null; input: AccountSetup },
+): Promise<void> {
+  const { input, accountId, userId } = a
+  const { error: planErr } = await db.from('account_plans').insert({
+    account_id: accountId,
+    business_type: input.business_type,
+    commission_bps: input.commission_bps,
+    created_by: a.createdBy,
+  })
+  if (planErr) throw planErr
+  const { error: aErr } = await db
+    .from('accounts')
+    .update({ name: input.business_name, default_currency: input.currency })
+    .eq('id', accountId)
+  if (aErr) throw aErr
+  const preset = presetFor(input.business_type)
+  if (preset.ordering) {
+    const { error: oErr } = await db.from('ordering_settings').upsert(
+      {
+        account_id: accountId,
+        business_name: input.business_name,
+        currency: input.currency,
+        timezone: input.timezone,
+        trigger_keywords: preset.triggerKeywords,
+        is_enabled: false,
+      },
+      { onConflict: 'account_id', ignoreDuplicates: true },
+    )
+    if (oErr) throw oErr
+  }
+  if (preset.bookings) {
+    const { error: bErr } = await db.from('booking_settings').upsert(
+      {
+        account_id: accountId,
+        business_name: input.business_name,
+        currency: input.currency,
+        timezone: input.timezone,
+        is_enabled: false,
+      },
+      { onConflict: 'account_id', ignoreDuplicates: true },
+    )
+    if (bErr) throw bErr
+  }
+  for (const slug of preset.starterFlows) {
+    const template = getFlowTemplate(slug)
+    if (!template) continue
+    const res = await cloneFlowTemplate(db, { userId, accountId, template })
+    if ('error' in res) throw new Error(`starter flow ${slug}: ${res.error}`)
+  }
+}
+
+/** The sign-up form: like the platform form without the owner or commission. */
+export function parseSelfSetup(body: unknown): Omit<AccountSetup, 'commission_bps'> | string {
+  const b = (body ?? {}) as Record<string, unknown>
+  const str = (v: unknown) => (typeof v === 'string' ? v.trim() : '')
+  const business_name = str(b.business_name)
+  const business_type = isBusinessType(b.business_type) ? b.business_type : null
+  const currency = str(b.currency).toUpperCase() || 'USD'
+  const timezone = str(b.timezone) || 'UTC'
+  if (!business_name || business_name.length > 60) return 'Enter your business name (up to 60 characters).'
+  if (!business_type) return 'Choose the kind of business.'
+  if (!/^[A-Z]{3}$/.test(currency)) return 'Currency must be a 3-letter code such as USD or GHS.'
+  if (!isValidTimeZone(timezone)) return 'Choose a valid timezone.'
+  return { business_name, business_type, currency, timezone }
+}
+
+/** Commission for businesses that sign themselves up: PLATFORM_SIGNUP_COMMISSION_PERCENT, default 0. */
+export function signupCommissionBps(): number {
+  const raw = process.env.PLATFORM_SIGNUP_COMMISSION_PERCENT?.trim()
+  if (!raw) return 0
+  return percentToBps(raw) ?? 0
 }

@@ -3853,5 +3853,78 @@
       "cancel": "Cancelar",
       "save": "Salvar"
     }
+  },
+  "Welcome": {
+    "title": "Configure seu negócio",
+    "intro": "Diga que tipo de negócio é este. Configuramos os pedidos ou agendamentos pelo WhatsApp para combinar, com as palavras que seus clientes esperam. Você pode mudar tudo depois.",
+    "businessName": "Nome do negócio",
+    "kindQuestion": "Que tipo de negócio é?",
+    "currency": "Moeda",
+    "currencyHint": "Usada em preços, pedidos e pagamentos.",
+    "timezone": "Fuso horário",
+    "fee": "A taxa da plataforma é {percent}% dos pedidos concluídos pelo WhatsApp, cobrada mensalmente.",
+    "save": "Configurar meu negócio",
+    "saveError": "Não foi possível configurar o negócio.",
+    "alreadyTitle": "Seu negócio já está configurado",
+    "alreadyBody": "Esta conta já está configurada. Fale com a equipe da plataforma se precisar mudar o tipo de negócio.",
+    "toDashboard": "Ir para o painel",
+    "doneTitle": "Tudo configurado",
+    "doneIntro": "Agora, alguns passos para começar a receber pedidos ou agendamentos pelo WhatsApp.",
+    "kinds": {
+      "restaurant": {
+        "label": "Restaurante",
+        "description": "Pedidos de comida pelo WhatsApp com cardápio, painel da cozinha, entregadores e entrega."
+      },
+      "shop": {
+        "label": "Loja",
+        "description": "Pedidos de produtos pelo WhatsApp com catálogo, estoque e entrega ou retirada."
+      },
+      "pharmacy": {
+        "label": "Farmácia",
+        "description": "Pedidos de produtos que não são medicamentos. Medicamentos nunca são vendidos pelo WhatsApp; sua equipe cuida das fotos de receitas."
+      },
+      "appointments": {
+        "label": "Agendamentos",
+        "description": "Para clínicas, salões e outros: o cliente escolhe serviço, pessoa e horário livre, com lembretes e sinal."
+      },
+      "crm": {
+        "label": "Outro tipo",
+        "description": "Caixa de entrada compartilhada, contatos, funis, transmissões e automações, sem pedidos nem agendamentos."
+      }
+    },
+    "steps": {
+      "connect": {
+        "title": "Conecte o WhatsApp",
+        "body": "Vincule seu número do WhatsApp Business para as mensagens chegarem à sua caixa de entrada."
+      },
+      "menu": {
+        "title": "Adicione seu cardápio",
+        "body": "Categorias, pratos, preços e fotos que os clientes veem no WhatsApp."
+      },
+      "products": {
+        "title": "Adicione seus produtos",
+        "body": "Categorias, produtos, preços, fotos e estoque que os clientes veem no WhatsApp."
+      },
+      "turnOnOrdering": {
+        "title": "Ative os pedidos",
+        "body": "Defina horário, taxa de entrega e as palavras que abrem o cardápio, e ative os pedidos."
+      },
+      "services": {
+        "title": "Adicione seus serviços",
+        "body": "O que pode ser agendado, quanto tempo leva e o preço."
+      },
+      "turnOnBookings": {
+        "title": "Ative os agendamentos",
+        "body": "Defina horário, sinal e lembretes, e ative os agendamentos."
+      },
+      "contacts": {
+        "title": "Adicione seus contatos",
+        "body": "Importe uma lista ou adicione as pessoas com quem você fala no WhatsApp."
+      },
+      "payments": {
+        "title": "Receba online (opcional)",
+        "body": "Conecte o Paystack para os clientes pagarem com cartão ou dinheiro móvel."
+      }
+    }
   }
 }
