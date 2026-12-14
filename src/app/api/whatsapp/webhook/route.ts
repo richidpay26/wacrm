@@ -868,6 +868,7 @@ async function processMessage(
     contactId: contactRecord.id,
     conversationId: conversation.id,
     message: parsedInbound,
+    location: message.type === 'location' && message.location ? message.location : null,
   })
 
   const flowResult = orderingResult.consumed

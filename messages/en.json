@@ -3168,7 +3168,15 @@
       "markReady": "Mark ready",
       "sendRider": "Rider on the way",
       "markDelivered": "Delivered",
-      "markPickedUp": "Picked up"
+      "markPickedUp": "Picked up",
+      "riders": "Riders",
+      "onTheWayWith": "On the way with {name}",
+      "openMap": "Open map",
+      "chooseRider": "Rider",
+      "noRider": "No rider (we deliver it)",
+      "riderOffDuty": "{name} (off duty)",
+      "sendToRider": "Send to {name}",
+      "addRidersHint": "Add riders to send them deliveries on WhatsApp"
     },
     "menu": {
       "back": "Orders",
@@ -3266,6 +3274,31 @@
       "reviewHint": "Sent after an order is delivered or picked up. Use your Google review link. Leave empty to skip.",
       "save": "Save settings",
       "saved": "Settings saved"
+    },
+    "riders": {
+      "back": "Back to orders",
+      "title": "Riders",
+      "description": "Riders get each delivery on WhatsApp with the items, the cash to collect, the customer's number and a map link. They tap Delivered when they hand it over, and the customer gets the thank-you message.",
+      "howTitle": "How it works for a rider",
+      "how1": "Add them here with their WhatsApp number.",
+      "how2": "At the start of each shift they send \"start\" to your business WhatsApp number. That puts them on duty and lets WhatsApp deliver their jobs.",
+      "how3": "When an order is ready, pick the rider on the Orders board and tap Send.",
+      "how4": "They tap Delivered on WhatsApp. They send \"stop\" when the shift ends.",
+      "name": "Name",
+      "namePlaceholder": "Kofi",
+      "phone": "WhatsApp number",
+      "add": "Add rider",
+      "added": "{name} added",
+      "empty": "No riders yet. Add the first one above.",
+      "loadError": "Couldn't load riders.",
+      "saveError": "That didn't work. Try again.",
+      "onDuty": "On duty",
+      "offDuty": "Off duty",
+      "onDutyAria": "{name} on duty",
+      "pause": "Pause",
+      "resume": "Resume",
+      "removeConfirm": "Remove {name}? Their past deliveries stay in your orders.",
+      "removeAria": "Remove {name}"
     }
   }
 }

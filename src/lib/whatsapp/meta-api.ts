@@ -1017,6 +1017,34 @@ export async function sendInteractiveButtons(
   })
 }
 
+export interface SendLocationRequestArgs {
+  phoneNumberId: string
+  accessToken: string
+  to: string
+  bodyText: string
+}
+
+/**
+ * Ask the customer to share a location. WhatsApp shows the body with a
+ * "Send location" button that opens the map picker; the answer arrives
+ * as an ordinary `location` message (latitude, longitude, optional
+ * name and address). Only works inside the 24-hour window.
+ */
+export async function sendLocationRequest(args: SendLocationRequestArgs): Promise<MetaSendResult> {
+  validateInteractiveBody(args.bodyText)
+  return postMessage({
+    phoneNumberId: args.phoneNumberId,
+    accessToken: args.accessToken,
+    to: args.to,
+    type: 'interactive',
+    payload: {
+      type: 'location_request_message',
+      body: { text: args.bodyText },
+      action: { name: 'send_location' },
+    },
+  })
+}
+
 export interface InteractiveListRow {
   /** Stable id sent back in the webhook when tapped (≤ 200 chars). */
   id: string

@@ -1,6 +1,7 @@
 import {
   sendInteractiveButtons,
   sendInteractiveList,
+  sendLocationRequest,
   sendMediaMessage,
   sendTextMessage,
   type InteractiveButton,
@@ -307,5 +308,33 @@ async function sendInteractiveViaMeta(
         lastMessageText: input.bodyText,
       }
     },
+  )
+}
+
+/**
+ * Ask for the customer's location with WhatsApp's "Send location" button.
+ * Stored as a text row (the inbox has no renderer for this message type),
+ * so the team still sees what the bot asked.
+ */
+export async function engineSendLocationRequest(args: {
+  accountId: string
+  userId: string
+  conversationId: string
+  contactId: string
+  bodyText: string
+}): Promise<{ whatsapp_message_id: string }> {
+  return engineSendBase(
+    args,
+    ({ phoneNumberId, accessToken }, phone) =>
+      sendLocationRequest({ phoneNumberId, accessToken, to: phone, bodyText: args.bodyText }),
+    (waMessageId) => ({
+      row: {
+        content_type: 'text',
+        content_text: `${args.bodyText}\n[Send location button]`,
+        message_id: waMessageId,
+        status: 'sent',
+      },
+      lastMessageText: args.bodyText,
+    }),
   )
 }

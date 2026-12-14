@@ -14,7 +14,17 @@ export type OrderStatus =
   | 'completed'
   | 'cancelled'
 
-export type ChatStep = 'browsing' | 'option' | 'quantity' | 'upsell' | 'fulfilment' | 'address' | 'payment' | 'done'
+export type ChatStep =
+  | 'browsing'
+  | 'option'
+  | 'quantity'
+  | 'upsell'
+  | 'fulfilment'
+  | 'address'
+  | 'address_detail'
+  | 'phone'
+  | 'payment'
+  | 'done'
 
 export type Fulfilment = 'delivery' | 'pickup'
 export type PaymentMethod = 'online' | 'cash'
@@ -162,8 +172,10 @@ export function nextStatus(
 export function customerUpdateText(
   status: OrderStatus,
   o: { order_number: number | null; fulfilment: Fulfilment | null; ready_minutes?: number | null },
+  extra: { businessName?: string | null; riderName?: string | null; riderPhone?: string | null } = {},
 ): string | null {
   const ref = orderRef(o.order_number)
+  const from = extra.businessName?.trim() ? ` from ${extra.businessName.trim()}` : ''
   switch (status) {
     case 'accepted':
       return `👨‍🍳 The kitchen has your order ${ref}! It will be ready in about ${o.ready_minutes ?? 25} min.`
@@ -171,12 +183,16 @@ export function customerUpdateText(
       return o.fulfilment === 'delivery'
         ? `🍔 Your order ${ref} is ready! A rider will pick it up shortly.`
         : `🍔 Your order ${ref} is ready for pickup!`
-    case 'out_for_delivery':
-      return `🛵 Your rider is on the way with order ${ref}!`
+    case 'out_for_delivery': {
+      const rider = extra.riderName?.trim()
+      if (!rider) return `🛵 Your rider is on the way with order ${ref}!`
+      const call = extra.riderPhone ? ` You can reach them on ${displayPhone(extra.riderPhone)}.` : ''
+      return `🛵 ${rider} is on the way with order ${ref}!${call}`
+    }
     case 'completed':
       return o.fulfilment === 'delivery'
-        ? `✅ Delivered. Enjoy your meal!`
-        : `✅ Thanks for picking up order ${ref}. Enjoy your meal!`
+        ? `✅ Order ${ref} has been delivered. Thank you for ordering${from}! Enjoy your meal 😋`
+        : `✅ Thanks for picking up order ${ref}${from}. Enjoy your meal 😋`
     case 'cancelled':
       return `We're sorry, order ${ref} has been cancelled. Reply here if you have any questions.`
     default:
@@ -290,4 +306,83 @@ export function lineName(itemName: string, option: string | null | undefined): s
 /** Choice label for buttons and lists: "Tilapia +AED 6.00". */
 export function choiceTitle(c: ItemChoice, currency: string): string {
   return c.extra_minor > 0 ? `${c.name} +${formatMinor(c.extra_minor, currency)}` : c.name
+}
+
+// ------------------------------------------------------------------
+// Delivery details: phone numbers, map pins, the rider's job message
+// ------------------------------------------------------------------
+
+/** Digits stored without "+" (contacts.phone, riders.phone) shown as "+971501234567". */
+export function displayPhone(phone: string): string {
+  const p = phone.trim()
+  return /^[1-9]\d{9,14}$/.test(p) ? `+${p}` : p
+}
+
+/**
+ * A phone number typed by a customer for the rider to call. Keeps a
+ * leading "+" (international) or the local form as typed ("0501234567"),
+ * since a local rider can dial either. Null when it isn't a number.
+ */
+export function parseContactPhone(text: string): string | null {
+  const t = text.trim()
+  if (!/^\+?[\d\s().-]{6,24}$/.test(t)) return null
+  const plus = t.startsWith('+')
+  const digits = t.replace(/\D/g, '')
+  if (digits.length < 6 || digits.length > 15) return null
+  return plus ? `+${digits}` : digits
+}
+
+export function mapsLink(lat: number, lng: number): string {
+  return `https://maps.google.com/?q=${lat.toFixed(6)},${lng.toFixed(6)}`
+}
+
+/** What a dropped pin says about itself: "Marina Mall, Dubai" or "Pinned location". */
+export function pinLabel(loc: { name?: string | null; address?: string | null }): string {
+  const parts = [loc.name, loc.address].map((p) => p?.trim()).filter((p): p is string => !!p)
+  const uniq = parts.filter((p, i) => parts.indexOf(p) === i)
+  return (uniq.join(', ') || 'Pinned location').slice(0, 200)
+}
+
+/** A rider's "start" / "stop" message, or null. */
+export function parseRiderCommand(text: string): 'start' | 'stop' | null {
+  const w = normalizeWords(text)
+  if (/^(start|start shift|on|on duty|online|available)$/.test(w)) return 'start'
+  if (/^(stop|stop shift|off|off duty|offline|done for today|end shift)$/.test(w)) return 'stop'
+  return null
+}
+
+/** The delivery job a rider gets on WhatsApp. */
+export function riderJobText(o: {
+  order_number: number | null
+  business_name: string
+  lines: readonly OrderLine[]
+  note: string | null
+  currency: string
+  total_minor: number
+  payment_status: 'unpaid' | 'paid'
+  customer_name: string | null
+  contact_phone: string | null
+  address: string | null
+  location_lat: number | null
+  location_lng: number | null
+}): string {
+  const ref = orderRef(o.order_number)
+  const out = [`🛵 *New delivery: order ${ref}*`]
+  if (o.business_name.trim()) out.push(o.business_name.trim())
+  out.push('')
+  for (const l of o.lines) out.push(`${l.quantity} x ${l.name}`)
+  if (o.note) out.push(`Note: ${o.note}`)
+  out.push('')
+  out.push(
+    o.payment_status === 'paid'
+      ? '✅ Paid online. Collect nothing.'
+      : `💵 Collect ${formatMinor(o.total_minor, o.currency)} cash`,
+  )
+  const who = [o.customer_name?.trim(), o.contact_phone ? displayPhone(o.contact_phone) : null].filter(Boolean).join(', ')
+  if (who) out.push(`👤 ${who}`)
+  if (o.address) out.push(`📍 ${o.address}`)
+  if (o.location_lat !== null && o.location_lng !== null) out.push(mapsLink(o.location_lat, o.location_lng))
+  out.push('')
+  out.push('Tap *Delivered* when the customer has the food.')
+  return out.join('\n')
 }

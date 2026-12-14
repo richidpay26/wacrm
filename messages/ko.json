@@ -3168,7 +3168,15 @@
       "markReady": "준비 완료로 표시",
       "sendRider": "배달 출발",
       "markDelivered": "배달 완료",
-      "markPickedUp": "포장 수령 완료"
+      "markPickedUp": "포장 수령 완료",
+      "riders": "배달원",
+      "onTheWayWith": "{name} 님이 배달 중",
+      "openMap": "지도 열기",
+      "chooseRider": "배달원",
+      "noRider": "배달원 없음 (직접 배달)",
+      "riderOffDuty": "{name} (근무 외)",
+      "sendToRider": "{name} 님에게 보내기",
+      "addRidersHint": "배달원을 추가하면 WhatsApp으로 배달을 보낼 수 있습니다"
     },
     "menu": {
       "back": "주문",
@@ -3266,6 +3274,31 @@
       "reviewHint": "주문이 배달되거나 수령되면 보냅니다. Google 리뷰 링크를 쓰세요. 비워 두면 보내지 않습니다.",
       "save": "설정 저장",
       "saved": "설정을 저장했습니다"
+    },
+    "riders": {
+      "back": "주문으로 돌아가기",
+      "title": "배달원",
+      "description": "배달원은 WhatsApp으로 각 배달의 품목, 받을 현금, 고객 번호, 지도 링크를 받습니다. 전달 후 배달 완료를 누르면 고객에게 감사 메시지가 전송됩니다.",
+      "howTitle": "배달원 이용 방법",
+      "how1": "WhatsApp 번호로 여기에 추가하세요.",
+      "how2": "근무를 시작할 때마다 비즈니스 WhatsApp 번호로 \"start\"를 보냅니다. 그러면 근무 중이 되고 WhatsApp이 배달 메시지를 보낼 수 있습니다.",
+      "how3": "주문이 준비되면 주문 보드에서 배달원을 선택하고 보내기를 누르세요.",
+      "how4": "WhatsApp에서 배달 완료를 누릅니다. 근무가 끝나면 \"stop\"을 보냅니다.",
+      "name": "이름",
+      "namePlaceholder": "Kofi",
+      "phone": "WhatsApp 번호",
+      "add": "배달원 추가",
+      "added": "{name} 님을 추가했습니다",
+      "empty": "아직 배달원이 없습니다. 위에서 첫 배달원을 추가하세요.",
+      "loadError": "배달원을 불러오지 못했습니다.",
+      "saveError": "실패했습니다. 다시 시도하세요.",
+      "onDuty": "근무 중",
+      "offDuty": "근무 외",
+      "onDutyAria": "{name} 근무 중",
+      "pause": "일시 중지",
+      "resume": "다시 시작",
+      "removeConfirm": "{name} 님을 삭제할까요? 이전 배달 기록은 주문에 남습니다.",
+      "removeAria": "{name} 삭제"
     }
   }
 }

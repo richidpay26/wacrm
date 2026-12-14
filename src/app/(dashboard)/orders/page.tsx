@@ -10,6 +10,8 @@ import {
   Bike,
   ChefHat,
   CircleCheck,
+  MapPin,
+  Phone,
   Clock,
   Loader2,
   MessageSquare,
@@ -34,6 +36,10 @@ interface BoardOrder {
   status: OrderStatus;
   fulfilment: "delivery" | "pickup" | null;
   address: string | null;
+  location_lat: number | null;
+  location_lng: number | null;
+  contact_phone: string | null;
+  rider: { id: string; name: string; phone: string } | null;
   payment_method: "online" | "cash" | null;
   payment_status: "unpaid" | "paid";
   note: string | null;
@@ -50,7 +56,18 @@ interface BoardOrder {
   order_items: { id: string; name: string; quantity: number }[];
 }
 
+interface RiderOption {
+  id: string;
+  name: string;
+  is_active: boolean;
+  on_duty: boolean;
+}
+
 const SOUND_KEY = "orders-board-sound";
+
+function displayPhone(p: string): string {
+  return /^[1-9]\d{9,14}$/.test(p) ? `+${p}` : p;
+}
 
 function minutesSince(iso: string | null, now: number): number {
   if (!iso) return 0;
@@ -85,6 +102,7 @@ export default function OrdersBoardPage() {
   const [defaultMinutes, setDefaultMinutes] = useState(25);
   const [enabled, setEnabled] = useState<boolean | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const [riders, setRiders] = useState<RiderOption[]>([]);
   const [now, setNow] = useState(() => Date.now());
   const [sound, setSound] = useState(false);
   const seen = useRef<Set<string> | null>(null);
@@ -115,9 +133,17 @@ export default function OrdersBoardPage() {
     }
   }, [t]);
 
+  const loadRiders = useCallback(async () => {
+    const res = await fetch("/api/ordering/riders", { cache: "no-store" }).catch(() => null);
+    if (!res?.ok) return;
+    const json = (await res.json()) as { data: RiderOption[] };
+    setRiders(json.data.filter((r) => r.is_active));
+  }, []);
+
   useEffect(() => {
      
     void load();
+    void loadRiders();
     fetch("/api/ordering/settings")
       .then((r) => (r.ok ? r.json() : null))
       .then((j) => {
@@ -132,7 +158,7 @@ export default function OrdersBoardPage() {
       window.clearInterval(poll);
       window.clearInterval(tick);
     };
-  }, [load]);
+  }, [load, loadRiders]);
 
   // Live: any change to this account's orders reloads the board.
   useEffect(() => {
@@ -156,14 +182,14 @@ export default function OrdersBoardPage() {
     };
   }, [accountId, load]);
 
-  async function act(order: BoardOrder, action: KitchenAction, readyMinutes?: number) {
+  async function act(order: BoardOrder, action: KitchenAction, readyMinutes?: number, riderId?: string | null) {
     if (action === "cancel" && !window.confirm(t("cancelConfirm", { ref: `#${order.order_number}` }))) return;
     setBusy(order.id);
     try {
       const res = await fetch(`/api/ordering/orders/${order.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action, ready_minutes: readyMinutes }),
+        body: JSON.stringify({ action, ready_minutes: readyMinutes, rider_id: riderId ?? null }),
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) {
@@ -209,6 +235,10 @@ export default function OrdersBoardPage() {
             {sound ? <Bell className="h-4 w-4" /> : <BellOff className="h-4 w-4" />}
             {sound ? t("soundOn") : t("soundOff")}
           </Button>
+          <Link href="/orders/riders" className={buttonVariants({ variant: "outline" })}>
+            <Bike className="h-4 w-4" />
+            {t("riders")}
+          </Link>
           <Link href="/orders/menu" className={buttonVariants({ variant: "outline" })}>
             <UtensilsCrossed className="h-4 w-4" />
             {t("editMenu")}
@@ -293,21 +323,26 @@ export default function OrdersBoardPage() {
             <Column title={t("colReady")} icon={CircleCheck} count={groups.ready.length} empty={t("emptyReady")}>
               {groups.ready.map((o) => (
                 <Ticket key={o.id} order={o} now={now} t={t}>
-                  {canAct && (
-                    <ActionRow
-                      primary={
-                        o.status === "ready" && o.fulfilment === "delivery"
-                          ? { label: t("sendRider"), onClick: () => act(o, "dispatch") }
-                          : {
-                              label: o.fulfilment === "delivery" ? t("markDelivered") : t("markPickedUp"),
-                              onClick: () => act(o, "complete"),
-                            }
-                      }
-                      onCancel={() => act(o, "cancel")}
-                      disabled={busy === o.id}
-                      t={t}
-                    />
-                  )}
+                  {canAct &&
+                    (o.status === "ready" && o.fulfilment === "delivery" ? (
+                      <DispatchControl
+                        riders={riders}
+                        disabled={busy === o.id}
+                        onDispatch={(riderId) => act(o, "dispatch", undefined, riderId)}
+                        onCancel={() => act(o, "cancel")}
+                        t={t}
+                      />
+                    ) : (
+                      <ActionRow
+                        primary={{
+                          label: o.fulfilment === "delivery" ? t("markDelivered") : t("markPickedUp"),
+                          onClick: () => act(o, "complete"),
+                        }}
+                        onCancel={() => act(o, "cancel")}
+                        disabled={busy === o.id}
+                        t={t}
+                      />
+                    ))}
                 </Ticket>
               ))}
             </Column>
@@ -435,12 +470,37 @@ function Ticket({ order: o, now, t, children }: { order: BoardOrder; now: number
 
       <div className="mt-3 flex items-start gap-1.5 border-t border-border pt-2 text-sm text-muted-foreground">
         {o.fulfilment === "delivery" ? <Bike className="mt-0.5 h-4 w-4 shrink-0" /> : <ShoppingBag className="mt-0.5 h-4 w-4 shrink-0" />}
-        <span className="min-w-0">
-          {o.status === "out_for_delivery"
-            ? t("onTheWay")
-            : o.fulfilment === "delivery"
-              ? t("deliveryTo", { address: o.address ?? "" })
-              : t("pickup")}
+        <span className="min-w-0 space-y-0.5">
+          <span className="block">
+            {o.status === "out_for_delivery"
+              ? o.rider
+                ? t("onTheWayWith", { name: o.rider.name })
+                : t("onTheWay")
+              : o.fulfilment === "delivery"
+                ? t("deliveryTo", { address: o.address ?? "" })
+                : t("pickup")}
+          </span>
+          {o.fulfilment === "delivery" && (o.contact_phone || o.location_lat !== null) && (
+            <span className="flex flex-wrap gap-x-3 text-xs">
+              {o.contact_phone && (
+                <a href={`tel:${displayPhone(o.contact_phone)}`} className="inline-flex items-center gap-1 hover:text-foreground">
+                  <Phone className="h-3 w-3" />
+                  {displayPhone(o.contact_phone)}
+                </a>
+              )}
+              {o.location_lat !== null && o.location_lng !== null && (
+                <a
+                  href={`https://maps.google.com/?q=${o.location_lat},${o.location_lng}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 hover:text-foreground"
+                >
+                  <MapPin className="h-3 w-3" />
+                  {t("openMap")}
+                </a>
+              )}
+            </span>
+          )}
         </span>
         {o.conversation_id && (
           <Link
@@ -504,6 +564,69 @@ function AcceptControl({
       </div>
       <ActionRow
         primary={{ label: t("accept", { min: minutes }), onClick: () => onAccept(minutes) }}
+        onCancel={onCancel}
+        disabled={disabled}
+        t={t}
+      />
+    </div>
+  );
+}
+
+function DispatchControl({
+  riders,
+  disabled,
+  onDispatch,
+  onCancel,
+  t,
+}: {
+  riders: RiderOption[];
+  disabled: boolean;
+  onDispatch: (riderId: string | null) => void;
+  onCancel: () => void;
+  t: T;
+}) {
+  const sorted = useMemo(() => [...riders].sort((a, b) => Number(b.on_duty) - Number(a.on_duty)), [riders]);
+  // The first rider on duty is pre-picked until someone chooses.
+  const [picked, setPicked] = useState<string | null>(null);
+  const riderId =
+    picked !== null && (picked === "" || sorted.some((r) => r.id === picked))
+      ? picked
+      : (sorted.find((r) => r.on_duty)?.id ?? "");
+
+  if (!sorted.length) {
+    return (
+      <div className="space-y-1.5">
+        <ActionRow primary={{ label: t("sendRider"), onClick: () => onDispatch(null) }} onCancel={onCancel} disabled={disabled} t={t} />
+        <Link href="/orders/riders" className="block text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground">
+          {t("addRidersHint")}
+        </Link>
+      </div>
+    );
+  }
+  return (
+    <div className="space-y-2">
+      <label className="flex items-center gap-2 rounded-md border border-border px-2 py-1 text-xs text-muted-foreground">
+        <Bike className="h-3.5 w-3.5 shrink-0" />
+        <span className="sr-only">{t("chooseRider")}</span>
+        <select
+          value={riderId}
+          onChange={(e) => setPicked(e.target.value)}
+          className="h-7 min-w-0 flex-1 bg-transparent text-sm text-foreground"
+          aria-label={t("chooseRider")}
+        >
+          <option value="">{t("noRider")}</option>
+          {sorted.map((r) => (
+            <option key={r.id} value={r.id}>
+              {r.on_duty ? r.name : t("riderOffDuty", { name: r.name })}
+            </option>
+          ))}
+        </select>
+      </label>
+      <ActionRow
+        primary={{
+          label: riderId ? t("sendToRider", { name: sorted.find((r) => r.id === riderId)?.name ?? "" }) : t("sendRider"),
+          onClick: () => onDispatch(riderId || null),
+        }}
         onCancel={onCancel}
         disabled={disabled}
         t={t}

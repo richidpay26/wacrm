@@ -223,3 +223,41 @@ export const DEFAULT_ORDERING_SETTINGS = {
   review_url: '',
   default_ready_minutes: 25,
 }
+
+export interface RiderInput {
+  name: string
+  /** E.164 digits without "+". */
+  phone: string
+  is_active: boolean
+  on_duty: boolean
+}
+
+/**
+ * A rider from the Riders page. The number must be international
+ * (+ and country code): it is the WhatsApp number jobs are sent to.
+ */
+export function parseRider(body: Record<string, unknown>, partial = false): Result<Partial<RiderInput>> {
+  const out: Partial<RiderInput> = {}
+  if (!partial || body.name !== undefined) {
+    const name = typeof body.name === 'string' ? body.name.trim() : ''
+    if (!name) return { ok: false, error: "Enter the rider's name." }
+    if (name.length > 40) return { ok: false, error: 'The name can be up to 40 characters.' }
+    out.name = name
+  }
+  if (!partial || body.phone !== undefined) {
+    const raw = typeof body.phone === 'string' ? body.phone.trim().replace(/[\s().-]/g, '') : ''
+    if (!/^\+\d{7,15}$/.test(raw)) {
+      return { ok: false, error: 'Enter the WhatsApp number with + and the country code, like +971501234567.' }
+    }
+    out.phone = raw.slice(1)
+  }
+  if (body.is_active !== undefined) {
+    if (typeof body.is_active !== 'boolean') return { ok: false, error: 'Invalid value.' }
+    out.is_active = body.is_active
+  }
+  if (body.on_duty !== undefined) {
+    if (typeof body.on_duty !== 'boolean') return { ok: false, error: 'Invalid value.' }
+    out.on_duty = body.on_duty
+  }
+  return { ok: true, value: out }
+}

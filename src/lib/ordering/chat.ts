@@ -7,7 +7,9 @@
  *   - a typed answer to the question the basket is waiting on
  *     (quantity, the add-on offer, the delivery address, and typed
  *     "delivery" / "pickup" / "cash" at those steps)
+ *   - a location pin dropped while we are asking for the address
  *   - a message that is exactly one of the opening words ("hi", "menu")
+ *   - from a rider: "start" / "stop" and the Delivered / Problem taps
  * Anything else is left for Flows, automations, the AI agent and the team.
  *
  * Everything the customer sees is built from the account's menu; prices
@@ -18,6 +20,7 @@ import { supabaseAdmin } from '@/lib/automations/admin-client'
 import {
   engineSendInteractiveButtons,
   engineSendInteractiveList,
+  engineSendLocationRequest,
   engineSendMedia,
   engineSendText,
 } from '@/lib/flows/meta-send'
@@ -32,14 +35,18 @@ import {
   choiceTitle,
   clip,
   computeTotals,
+  displayPhone,
   itemCount,
   lineName,
   matchChoice,
   matchesKeyword,
   normalizeWords,
   orderRef,
+  parseContactPhone,
   parseQuantity,
+  parseRiderCommand,
   parseYesNo,
+  pinLabel,
   readOptions,
   REPLY_PREFIX,
   trackingText,
@@ -52,6 +59,7 @@ import {
   type PaymentMethod,
 } from './logic'
 import { createOrderPaymentLink, onlinePaymentAvailable } from './payment'
+import { applyKitchenAction, KitchenError } from './kitchen'
 
 type Db = ReturnType<typeof supabaseAdmin>
 
@@ -99,6 +107,9 @@ export interface OrderRow {
   upsell_offered: boolean
   fulfilment: Fulfilment | null
   address: string | null
+  location_lat: number | null
+  location_lng: number | null
+  contact_phone: string | null
   payment_method: PaymentMethod | null
   payment_status: 'unpaid' | 'paid'
   payment_request_id: string | null
@@ -125,6 +136,15 @@ export interface OrderingDispatchInput {
   contactId: string
   conversationId: string
   message: ParsedInbound
+  /** Set when the customer shared a location (WhatsApp map pin). */
+  location?: SharedLocation | null
+}
+
+export interface SharedLocation {
+  latitude: number
+  longitude: number
+  name?: string | null
+  address?: string | null
 }
 
 interface Ctx {
@@ -137,7 +157,7 @@ interface Ctx {
 }
 
 const CART_COLUMNS =
-  'id, account_id, order_number, contact_id, conversation_id, status, chat_step, chat_item_id, chat_option, upsell_offered, fulfilment, address, payment_method, payment_status, payment_request_id, note, currency, subtotal_minor, delivery_fee_minor, total_minor, ready_minutes, accepted_at, updated_at'
+  'id, account_id, order_number, contact_id, conversation_id, status, chat_step, chat_item_id, chat_option, upsell_offered, fulfilment, address, location_lat, location_lng, contact_phone, payment_method, payment_status, payment_request_id, note, currency, subtotal_minor, delivery_fee_minor, total_minor, ready_minutes, accepted_at, updated_at'
 
 export async function loadOrderingSettings(db: Db, accountId: string): Promise<OrderingSettings | null> {
   const { data } = await db.from('ordering_settings').select('*').eq('account_id', accountId).maybeSingle()
@@ -151,6 +171,15 @@ export async function dispatchInboundToOrdering(input: OrderingDispatchInput): P
     const settings = await loadOrderingSettings(db, input.accountId)
     if (!settings?.is_enabled) return { consumed: false }
     const ctx: Ctx = { db, settings, ...input }
+
+    if (input.location) {
+      const loc = input.location
+      let consumed = false
+      await guarded(ctx, async () => {
+        consumed = await handleLocation(ctx, loc)
+      })
+      return { consumed }
+    }
 
     if (input.message.kind === 'interactive_reply') {
       const id = input.message.reply_id
@@ -232,11 +261,38 @@ async function handleTap(ctx: Ctx, id: string): Promise<void> {
     case 'addr': {
       const cart = await findCart(ctx)
       if (!cart) return sendEmptyCart(ctx)
-      const last = await lastAddress(ctx)
+      const last = await lastDelivery(ctx)
       if (!last) return askAddress(ctx, cart)
-      await updateCart(ctx, cart.id, { address: last })
-      return advanceCheckout(ctx, { ...cart, address: last })
+      const patch = {
+        address: last.address,
+        location_lat: last.location_lat,
+        location_lng: last.location_lng,
+        chat_step: 'browsing' as const,
+      }
+      await updateCart(ctx, cart.id, patch)
+      return advanceCheckout(ctx, { ...cart, ...patch })
     }
+    case 'adet': {
+      // "No more details" after a pin: the pin is the address.
+      const cart = await findCart(ctx)
+      if (!cart) return sendEmptyCart(ctx)
+      await updateCart(ctx, cart.id, { chat_step: 'browsing' })
+      return advanceCheckout(ctx, { ...cart, chat_step: 'browsing' })
+    }
+    case 'phone': {
+      const cart = await findCart(ctx)
+      if (!cart) return sendEmptyCart(ctx)
+      if (arg === 'other') {
+        await updateCart(ctx, cart.id, { chat_step: 'phone' })
+        return say(ctx, 'Type the number the rider should call, with the country code if it is not a local number.')
+      }
+      const phone = await suggestedPhone(ctx)
+      if (!phone) return askPhone(ctx, cart)
+      await updateCart(ctx, cart.id, { contact_phone: phone, chat_step: 'browsing' })
+      return advanceCheckout(ctx, { ...cart, contact_phone: phone, chat_step: 'browsing' })
+    }
+    case 'rd':
+      return handleRiderTap(ctx, arg)
     case 'pay':
       return choosePayment(ctx, arg === 'online' ? 'online' : 'cash')
     default:
@@ -247,6 +303,16 @@ async function handleTap(ctx: Ctx, id: string): Promise<void> {
 async function handleText(ctx: Ctx, text: string): Promise<boolean> {
   const trimmed = text.trim()
   if (!trimmed) return false
+
+  const riderCommand = parseRiderCommand(trimmed)
+  if (riderCommand) {
+    const rider = await findRider(ctx)
+    if (rider) {
+      await setRiderDuty(ctx, rider, riderCommand === 'start')
+      return true
+    }
+  }
+
   const cart = await findCart(ctx)
   const words = normalizeWords(trimmed)
 
@@ -303,11 +369,33 @@ async function handleText(ctx: Ctx, text: string): Promise<boolean> {
         break
       case 'address':
         if (!matchesKeyword(trimmed, ctx.settings.trigger_keywords) && trimmed.length >= 4) {
-          await updateCart(ctx, cart.id, { address: trimmed.slice(0, 300) })
-          await advanceCheckout(ctx, { ...cart, address: trimmed.slice(0, 300) })
+          // A typed address replaces any earlier pin.
+          const patch = { address: trimmed.slice(0, 300), location_lat: null, location_lng: null, chat_step: 'browsing' as const }
+          await updateCart(ctx, cart.id, patch)
+          await advanceCheckout(ctx, { ...cart, ...patch })
           return true
         }
         break
+      case 'address_detail':
+        if (!matchesKeyword(trimmed, ctx.settings.trigger_keywords)) {
+          const address = `${trimmed}, ${cart.address ?? 'Pinned location'}`.slice(0, 300)
+          await updateCart(ctx, cart.id, { address, chat_step: 'browsing' })
+          await advanceCheckout(ctx, { ...cart, address, chat_step: 'browsing' })
+          return true
+        }
+        break
+      case 'phone': {
+        if (matchesKeyword(trimmed, ctx.settings.trigger_keywords)) break
+        const typed = parseContactPhone(trimmed)
+        const phone = typed ?? (parseYesNo(trimmed).answer === true ? await suggestedPhone(ctx) : null)
+        if (phone) {
+          await updateCart(ctx, cart.id, { contact_phone: phone, chat_step: 'browsing' })
+          await advanceCheckout(ctx, { ...cart, contact_phone: phone, chat_step: 'browsing' })
+        } else {
+          await say(ctx, "That doesn't look like a phone number. Please type it with digits only, like 0501234567.")
+        }
+        return true
+      }
       case 'payment':
         if (/\b(cash)\b/.test(words)) {
           await choosePayment(ctx, 'cash')
@@ -588,6 +676,7 @@ async function advanceCheckout(ctx: Ctx, cart: OrderRow): Promise<void> {
   }
 
   if (cart.fulfilment === 'delivery' && !cart.address) return askAddress(ctx, cart)
+  if (cart.fulfilment === 'delivery' && !cart.contact_phone) return askPhone(ctx, cart)
 
   if (!cart.payment_method) {
     // Always end on a review the customer confirms: what they ordered,
@@ -614,8 +703,11 @@ async function advanceCheckout(ctx: Ctx, cart: OrderRow): Promise<void> {
   return finalize(ctx, cart, lines)
 }
 
-function whereText(cart: Pick<OrderRow, 'fulfilment' | 'address'>): string {
-  return cart.fulfilment === 'delivery' ? `🛵 Delivery to: ${cart.address ?? ''}` : '🏃 Pickup'
+function whereText(cart: Pick<OrderRow, 'fulfilment' | 'address' | 'contact_phone' | 'location_lat'>): string {
+  if (cart.fulfilment !== 'delivery') return '🏃 Pickup'
+  const pin = cart.location_lat !== null && cart.location_lat !== undefined ? ' (map pin saved)' : ''
+  const call = cart.contact_phone ? `\n📞 Rider will call: ${displayPhone(cart.contact_phone)}` : ''
+  return `🛵 Delivery to: ${cart.address ?? ''}${pin}${call}`
 }
 
 async function offerUpsell(ctx: Ctx, cart: OrderRow, item?: MenuItemRow | null): Promise<void> {
@@ -668,13 +760,73 @@ async function chooseFulfilment(ctx: Ctx, f: Fulfilment): Promise<void> {
 
 async function askAddress(ctx: Ctx, cart: OrderRow): Promise<void> {
   await updateCart(ctx, cart.id, { chat_step: 'address' })
-  const last = await lastAddress(ctx)
-  if (last) {
-    return buttons(ctx, `Where should we deliver? Type the address, or use the last one:\n${last}`, [
-      ['addr:last', '📍 Same address'],
-    ])
+  const last = await lastDelivery(ctx)
+  try {
+    // WhatsApp's own map picker: an exact pin beats a typed address.
+    await engineSendLocationRequest({
+      ...target(ctx),
+      bodyText: 'Where should we deliver? Tap *Send location* and pick the spot on the map, or type the address.',
+    })
+  } catch (err) {
+    // Some WhatsApp versions can't show the map button: typing still works.
+    console.warn('[ordering] location request not sent:', err instanceof Error ? err.message : err)
+    if (!last) {
+      await say(ctx, "Great! What's your delivery address? Include the house or flat number and a landmark.")
+      return
+    }
   }
-  await say(ctx, "Great! What's your delivery address? Include the house or flat number and a landmark.")
+  if (last) {
+    await buttons(ctx, `Or use your last address:\n${last.address}`, [['addr:last', '📍 Same address']])
+  }
+}
+
+/** A pin dropped while we're asking where to deliver. */
+async function handleLocation(ctx: Ctx, loc: SharedLocation): Promise<boolean> {
+  const cart = await findCart(ctx)
+  if (!cart || !['address', 'address_detail'].includes(cart.chat_step)) return false
+  const lat = Number(loc.latitude)
+  const lng = Number(loc.longitude)
+  if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) return false
+  const patch = {
+    address: pinLabel(loc),
+    location_lat: lat,
+    location_lng: lng,
+    chat_step: 'address_detail' as const,
+  }
+  await updateCart(ctx, cart.id, patch)
+  await buttons(
+    ctx,
+    'Got your location 📍\nNow type your flat or house number and a landmark, so the rider finds the door.',
+    [['adet:skip', 'No more details']],
+  )
+  return true
+}
+
+/** The number the rider should call: last order's, else their WhatsApp number. */
+async function askPhone(ctx: Ctx, cart: OrderRow): Promise<void> {
+  await updateCart(ctx, cart.id, { chat_step: 'phone' })
+  const phone = await suggestedPhone(ctx)
+  if (!phone) {
+    await say(ctx, 'What number should the rider call when they arrive?')
+    return
+  }
+  await buttons(ctx, `📞 Should the rider call you on ${displayPhone(phone)}?`, [
+    ['phone:yes', '✅ Yes, this number'],
+    ['phone:other', '📞 Another number'],
+  ])
+}
+
+async function suggestedPhone(ctx: Ctx): Promise<string | null> {
+  const last = await lastDelivery(ctx)
+  if (last?.contact_phone) return last.contact_phone
+  const { data } = await ctx.db
+    .from('contacts')
+    .select('phone')
+    .eq('id', ctx.contactId)
+    .eq('account_id', ctx.accountId)
+    .maybeSingle()
+  const phone = (data?.phone as string | undefined) ?? null
+  return phone && /^\d{6,15}$/.test(phone) ? phone : null
 }
 
 async function choosePayment(ctx: Ctx, m: PaymentMethod): Promise<void> {
@@ -821,6 +973,79 @@ async function readUpsellAnswer(ctx: Ctx, text: string): Promise<{ answer: boole
 }
 
 // ------------------------------------------------------------------
+// Riders: they get jobs from the kitchen board (kitchen.ts) and answer here.
+// ------------------------------------------------------------------
+
+interface RiderMatch {
+  id: string
+  name: string
+  on_duty: boolean
+}
+
+/** The rider whose WhatsApp number sent this message, if any. */
+async function findRider(ctx: Ctx): Promise<RiderMatch | null> {
+  const { data: contact } = await ctx.db
+    .from('contacts')
+    .select('phone')
+    .eq('id', ctx.contactId)
+    .eq('account_id', ctx.accountId)
+    .maybeSingle()
+  const phone = (contact?.phone as string | undefined) ?? ''
+  if (!/^\d{6,15}$/.test(phone)) return null
+  const { data } = await ctx.db
+    .from('riders')
+    .select('id, name, on_duty')
+    .eq('account_id', ctx.accountId)
+    .eq('phone', phone)
+    .eq('is_active', true)
+    .maybeSingle()
+  return (data as RiderMatch | null) ?? null
+}
+
+async function setRiderDuty(ctx: Ctx, rider: RiderMatch, on: boolean): Promise<void> {
+  await ctx.db.from('riders').update({ on_duty: on }).eq('id', rider.id).eq('account_id', ctx.accountId)
+  await say(
+    ctx,
+    on
+      ? `You're on duty, ${rider.name} ✅ New deliveries will come to this chat. Send "stop" when your shift ends.`
+      : `You're off duty, ${rider.name}. Send "start" when you're back.`,
+  )
+}
+
+async function handleRiderTap(ctx: Ctx, arg: string): Promise<void> {
+  const [what, orderId] = splitOnce(arg, ':')
+  const rider = await findRider(ctx)
+  if (!rider || !/^[0-9a-f-]{36}$/i.test(orderId)) {
+    await say(ctx, "This delivery isn't assigned to you. Please call the restaurant.")
+    return
+  }
+  if (what === 'issue') {
+    await markHandoff(ctx)
+    await say(ctx, 'Got it. Someone from the team will reply here or call you shortly.')
+    return
+  }
+  try {
+    const done = await applyKitchenAction(ctx.db, {
+      accountId: ctx.accountId,
+      orderId,
+      action: 'complete',
+      actorUserId: ctx.userId,
+      onlyRiderId: rider.id,
+    })
+    const cash = done.paid ? '' : `\n💵 Cash collected: ${formatMinor(done.totalMinor, done.currency)}`
+    await say(ctx, `✅ Order ${orderRef(done.orderNumber)} marked as delivered. Thank you!${cash}`)
+  } catch (err) {
+    if (!(err instanceof KitchenError)) throw err
+    await say(
+      ctx,
+      err.status === 409
+        ? 'This order was already closed. Nothing more to do.'
+        : "This delivery isn't assigned to you. Please call the restaurant.",
+    )
+  }
+}
+
+// ------------------------------------------------------------------
 // Data
 // ------------------------------------------------------------------
 
@@ -915,10 +1140,17 @@ async function loadItem(ctx: Ctx, itemId: string): Promise<MenuItemRow | null> {
   return { ...row, price_minor: Number(row.price_minor), options: readOptions(row.options) }
 }
 
-async function lastAddress(ctx: Ctx): Promise<string | null> {
+interface LastDelivery {
+  address: string
+  location_lat: number | null
+  location_lng: number | null
+  contact_phone: string | null
+}
+
+async function lastDelivery(ctx: Ctx): Promise<LastDelivery | null> {
   const { data } = await ctx.db
     .from('orders')
-    .select('address')
+    .select('address, location_lat, location_lng, contact_phone')
     .eq('account_id', ctx.accountId)
     .eq('contact_id', ctx.contactId)
     .eq('fulfilment', 'delivery')
@@ -927,7 +1159,7 @@ async function lastAddress(ctx: Ctx): Promise<string | null> {
     .order('created_at', { ascending: false })
     .limit(1)
     .maybeSingle()
-  return (data?.address as string | undefined) ?? null
+  return (data as LastDelivery | null) ?? null
 }
 
 async function cartFooter(ctx: Ctx, cart: OrderRow): Promise<string | undefined> {

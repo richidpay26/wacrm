@@ -10,7 +10,7 @@ const ACTIONS: KitchenAction[] = ['accept', 'ready', 'dispatch', 'complete', 'ca
 
 /**
  * PATCH /api/ordering/orders/:id — agent+.
- * Body: { action: 'accept' | 'ready' | 'dispatch' | 'complete' | 'cancel', ready_minutes? }
+ * Body: { action: 'accept' | 'ready' | 'dispatch' | 'complete' | 'cancel', ready_minutes?, rider_id? }
  * Moves the order one step and messages the customer.
  */
 export async function PATCH(request: Request, context: { params: Promise<{ id: string }> }) {
@@ -20,7 +20,7 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
     if (!limit.success) return rateLimitResponse(limit)
     const { id } = await context.params
     if (!isUuid(id)) return NextResponse.json({ error: 'Order not found.' }, { status: 404 })
-    const body = (await request.json().catch(() => ({}))) as { action?: unknown; ready_minutes?: unknown }
+    const body = (await request.json().catch(() => ({}))) as { action?: unknown; ready_minutes?: unknown; rider_id?: unknown }
     const action = ACTIONS.find((a) => a === body.action)
     if (!action) return NextResponse.json({ error: 'Unknown action.' }, { status: 400 })
 
@@ -29,6 +29,7 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
       orderId: id,
       action,
       readyMinutes: Number(body.ready_minutes),
+      riderId: isUuid(body.rider_id) ? body.rider_id : null,
       actorUserId: userId,
     })
     return NextResponse.json({ data: result })

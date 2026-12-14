@@ -3168,7 +3168,15 @@
       "markReady": "Marcar como pronto",
       "sendRider": "Entregador a caminho",
       "markDelivered": "Entregue",
-      "markPickedUp": "Retirado"
+      "markPickedUp": "Retirado",
+      "riders": "Entregadores",
+      "onTheWayWith": "A caminho com {name}",
+      "openMap": "Abrir mapa",
+      "chooseRider": "Entregador",
+      "noRider": "Sem entregador (nós entregamos)",
+      "riderOffDuty": "{name} (fora de turno)",
+      "sendToRider": "Enviar para {name}",
+      "addRidersHint": "Adicione entregadores para enviar entregas pelo WhatsApp"
     },
     "menu": {
       "back": "Pedidos",
@@ -3266,6 +3274,31 @@
       "reviewHint": "Enviado quando o pedido é entregue ou retirado. Use seu link de avaliação do Google. Deixe vazio para não enviar.",
       "save": "Salvar configurações",
       "saved": "Configurações salvas"
+    },
+    "riders": {
+      "back": "Voltar aos pedidos",
+      "title": "Entregadores",
+      "description": "Cada entregador recebe a entrega no WhatsApp com os itens, o dinheiro a cobrar, o número do cliente e um link do mapa. Ao entregar, toca em Entregue e o cliente recebe a mensagem de agradecimento.",
+      "howTitle": "Como funciona para um entregador",
+      "how1": "Adicione-o aqui com o número de WhatsApp.",
+      "how2": "No início de cada turno ele envia \"start\" para o WhatsApp da sua empresa. Isso o coloca em turno e permite que o WhatsApp entregue os pedidos.",
+      "how3": "Quando um pedido estiver pronto, escolha o entregador no quadro de pedidos e toque em Enviar.",
+      "how4": "Ele toca em Entregue no WhatsApp. Envia \"stop\" ao terminar o turno.",
+      "name": "Nome",
+      "namePlaceholder": "Kofi",
+      "phone": "Número de WhatsApp",
+      "add": "Adicionar entregador",
+      "added": "{name} adicionado",
+      "empty": "Ainda não há entregadores. Adicione o primeiro acima.",
+      "loadError": "Não foi possível carregar os entregadores.",
+      "saveError": "Não funcionou. Tente de novo.",
+      "onDuty": "Em turno",
+      "offDuty": "Fora de turno",
+      "onDutyAria": "{name} em turno",
+      "pause": "Pausar",
+      "resume": "Retomar",
+      "removeConfirm": "Remover {name}? As entregas anteriores continuam nos seus pedidos.",
+      "removeAria": "Remover {name}"
     }
   }
 }

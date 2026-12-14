@@ -208,3 +208,62 @@ describe('clip', () => {
     expect(clip('short', 20)).toBe('short')
   })
 })
+
+describe('delivery details', () => {
+  it('reads a phone number a customer types for the rider', async () => {
+    const { parseContactPhone } = await import('./logic')
+    expect(parseContactPhone('050 123 4567')).toBe('0501234567')
+    expect(parseContactPhone('+971 (50) 123-4567')).toBe('+971501234567')
+    expect(parseContactPhone('yes')).toBeNull()
+    expect(parseContactPhone('12345')).toBeNull()
+    expect(parseContactPhone('+1234567890123456')).toBeNull()
+  })
+
+  it('shows stored numbers with a plus but leaves local ones alone', async () => {
+    const { displayPhone } = await import('./logic')
+    expect(displayPhone('971501234567')).toBe('+971501234567')
+    expect(displayPhone('0501234567')).toBe('0501234567')
+    expect(displayPhone('+233241234567')).toBe('+233241234567')
+  })
+
+  it('labels a pin and links it to the map', async () => {
+    const { pinLabel, mapsLink } = await import('./logic')
+    expect(pinLabel({ name: 'Marina Mall', address: 'Dubai Marina' })).toBe('Marina Mall, Dubai Marina')
+    expect(pinLabel({ name: 'Same', address: 'Same' })).toBe('Same')
+    expect(pinLabel({})).toBe('Pinned location')
+    expect(mapsLink(5.6037, -0.187)).toBe('https://maps.google.com/?q=5.603700,-0.187000')
+  })
+
+  it('understands rider shift commands only as whole messages', async () => {
+    const { parseRiderCommand } = await import('./logic')
+    expect(parseRiderCommand('Start')).toBe('start')
+    expect(parseRiderCommand('on duty')).toBe('start')
+    expect(parseRiderCommand('STOP!')).toBe('stop')
+    expect(parseRiderCommand('start my order please')).toBeNull()
+  })
+
+  it('writes the rider job with the cash to collect, or none when paid', async () => {
+    const { riderJobText } = await import('./logic')
+    const job = {
+      order_number: 12, business_name: 'Patty Lane', lines: [{ name: 'Waakye (Goat)', quantity: 2, unit_price_minor: 4600 }],
+      note: 'no onions', currency: 'USD', total_minor: 9500, payment_status: 'unpaid' as const, customer_name: 'Ama',
+      contact_phone: '971501234567', address: 'Flat 601, Marina Mall', location_lat: 25.0763, location_lng: 55.1336,
+    }
+    const text = riderJobText(job)
+    expect(text).toContain('order #12')
+    expect(text).toContain('2 x Waakye (Goat)')
+    expect(text).toContain('Collect $95.00 cash')
+    expect(text).toContain('Ama, +971501234567')
+    expect(text).toContain('https://maps.google.com/?q=25.076300,55.133600')
+    expect(riderJobText({ ...job, payment_status: 'paid' })).toContain('Paid online. Collect nothing.')
+  })
+
+  it('thanks the customer by business name and names the rider', async () => {
+    const { customerUpdateText } = await import('./logic')
+    const o = { order_number: 9, fulfilment: 'delivery' as const }
+    expect(customerUpdateText('completed', o, { businessName: 'Patty Lane' })).toContain('Thank you for ordering from Patty Lane!')
+    expect(customerUpdateText('out_for_delivery', o, { riderName: 'Kofi', riderPhone: '233241234567' })).toBe(
+      '🛵 Kofi is on the way with order #9! You can reach them on +233241234567.',
+    )
+  })
+})

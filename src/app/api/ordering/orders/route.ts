@@ -8,7 +8,7 @@ const RECHECK_AFTER_MS = 60_000
 const RECHECK_MAX = 5
 
 const COLUMNS =
-  'id, order_number, status, fulfilment, address, payment_method, payment_status, note, currency, subtotal_minor, delivery_fee_minor, total_minor, ready_minutes, placed_at, accepted_at, ready_at, dispatched_at, completed_at, cancelled_at, created_at, conversation_id, payment_request_id, contacts(id, name, phone), order_items(id, name, quantity, unit_price_minor)'
+  'id, order_number, status, fulfilment, address, location_lat, location_lng, contact_phone, rider_id, payment_method, payment_status, note, currency, subtotal_minor, delivery_fee_minor, total_minor, ready_minutes, placed_at, accepted_at, ready_at, dispatched_at, completed_at, cancelled_at, created_at, conversation_id, payment_request_id, contacts(id, name, phone), riders(id, name, phone), order_items(id, name, quantity, unit_price_minor)'
 
 /**
  * GET /api/ordering/orders — any member. Open orders plus those finished
@@ -56,10 +56,13 @@ export async function GET() {
 
     const orders = (data ?? []).map((o) => {
       const contact = Array.isArray(o.contacts) ? o.contacts[0] : o.contacts
+      const rider = Array.isArray(o.riders) ? o.riders[0] : o.riders
       return {
         ...o,
         contacts: undefined,
+        riders: undefined,
         contact: contact ?? null,
+        rider: rider ?? null,
         subtotal_minor: Number(o.subtotal_minor),
         delivery_fee_minor: Number(o.delivery_fee_minor),
         total_minor: Number(o.total_minor),

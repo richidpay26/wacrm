@@ -11,7 +11,7 @@ let seq = 0
 const DEFAULTS: Record<string, Row> = {
   orders: {
     status: 'cart', chat_step: 'browsing', chat_item_id: null, chat_option: null, upsell_offered: false, fulfilment: null,
-    address: null, payment_method: null, payment_status: 'unpaid', payment_request_id: null, note: null,
+    address: null, location_lat: null, location_lng: null, contact_phone: null, rider_id: null, payment_method: null, payment_status: 'unpaid', payment_request_id: null, note: null,
     subtotal_minor: 0, delivery_fee_minor: 0, total_minor: 0, ready_minutes: null, order_number: null,
     accepted_at: null,
   },
@@ -87,7 +87,7 @@ function fakeDb() {
 }
 
 const db = fakeDb()
-const sent: { kind: string; body: string; ids: string[] }[] = []
+const sent: { kind: string; body: string; ids: string[]; to?: string }[] = []
 let failNextButtons = false
 
 vi.mock('@/lib/automations/admin-client', () => ({ supabaseAdmin: () => db }))
@@ -97,15 +97,15 @@ vi.mock('./payment', () => ({
   createOrderPaymentLink: async () => null,
 }))
 vi.mock('@/lib/flows/meta-send', () => ({
-  engineSendText: async (a: { text: string }) => {
-    sent.push({ kind: 'text', body: a.text, ids: [] })
+  engineSendText: async (a: { text: string; conversationId: string }) => {
+    sent.push({ kind: 'text', body: a.text, ids: [], to: a.conversationId })
     return { whatsapp_message_id: 'w' }
   },
   engineSendMedia: async (a: { caption?: string }) => {
     sent.push({ kind: 'image', body: a.caption ?? '', ids: [] })
     return { whatsapp_message_id: 'w' }
   },
-  engineSendInteractiveButtons: async (a: { bodyText: string; buttons: { id: string; title: string }[] }) => {
+  engineSendInteractiveButtons: async (a: { bodyText: string; conversationId: string; buttons: { id: string; title: string }[] }) => {
     // The real validator counts UTF-16 units (🛵 is 2) and throws past 20.
     const long = a.buttons.find((b) => b.title.length > 20)
     if (long) throw new Error(`button title too long: ${long.title}`)
@@ -113,13 +113,21 @@ vi.mock('@/lib/flows/meta-send', () => ({
       failNextButtons = false
       throw new Error('Meta refused the message')
     }
-    sent.push({ kind: 'buttons', body: a.bodyText, ids: a.buttons.map((x) => x.id) })
+    sent.push({ kind: 'buttons', body: a.bodyText, ids: a.buttons.map((x) => x.id), to: a.conversationId })
     return { whatsapp_message_id: 'w' }
   },
   engineSendInteractiveList: async (a: { bodyText: string; sections: { rows: { id: string }[] }[] }) => {
     sent.push({ kind: 'list', body: a.bodyText, ids: a.sections.flatMap((s) => s.rows.map((r) => r.id)) })
     return { whatsapp_message_id: 'w' }
   },
+  engineSendLocationRequest: async (a: { bodyText: string; conversationId: string }) => {
+    sent.push({ kind: 'location', body: a.bodyText, ids: [], to: a.conversationId })
+    return { whatsapp_message_id: 'w' }
+  },
+}))
+// Riders are messaged in their own chat (conv-r).
+vi.mock('@/lib/whatsapp/resolve-conversation', () => ({
+  resolveConversationByPhone: async () => ({ conversationId: 'conv-r', contactId: 'contact-r', contactCreated: false, conversationCreated: false }),
 }))
 
 const { dispatchInboundToOrdering } = await import('./chat')
@@ -140,6 +148,17 @@ const PROTEIN = {
   ],
 }
 const base = { accountId: ACCOUNT, userId: 'owner', contactId: 'contact-1', conversationId: 'conv-1' }
+const RIDER = '00000000-0000-4000-8000-0000000000d1'
+const rider = { ...base, contactId: 'contact-r', conversationId: 'conv-r' }
+const riderText = (t: string) => dispatchInboundToOrdering({ ...rider, message: { kind: 'text', text: t, meta_message_id: 'm' } })
+const riderTap = (id: string) =>
+  dispatchInboundToOrdering({ ...rider, message: { kind: 'interactive_reply', reply_id: id, reply_title: '', meta_message_id: 'm' } })
+const pin = (lat: number, lng: number, name?: string) =>
+  dispatchInboundToOrdering({
+    ...base,
+    message: { kind: 'text', text: `${lat},${lng}`, meta_message_id: 'm' },
+    location: { latitude: lat, longitude: lng, name },
+  })
 
 const text = (t: string) => dispatchInboundToOrdering({ ...base, message: { kind: 'text', text: t, meta_message_id: 'm' } })
 const tap = (id: string) =>
@@ -167,7 +186,15 @@ beforeEach(() => {
   ]
   tables.orders = []
   tables.order_items = []
-  tables.conversations = [{ id: 'conv-1', account_id: ACCOUNT, status: 'open' }]
+  tables.conversations = [
+    { id: 'conv-1', account_id: ACCOUNT, status: 'open' },
+    { id: 'conv-r', account_id: ACCOUNT, status: 'open' },
+  ]
+  tables.contacts = [
+    { id: 'contact-1', account_id: ACCOUNT, name: 'Ama', phone: '971501234567' },
+    { id: 'contact-r', account_id: ACCOUNT, name: 'Kofi', phone: '233241234567' },
+  ]
+  tables.riders = [{ id: RIDER, account_id: ACCOUNT, name: 'Kofi', phone: '233241234567', is_active: true, on_duty: false }]
 })
 
 describe('WhatsApp ordering conversation', () => {
@@ -201,13 +228,19 @@ describe('WhatsApp ordering conversation', () => {
     expect(last().ids).toEqual(['ord:ful:delivery', 'ord:ful:pickup'])
 
     await tap('ord:ful:delivery')
-    expect(last().body).toContain('delivery address')
+    expect(last().kind).toBe('location')
+    expect(last().body).toContain('Send location')
 
     await text('12 Park Avenue, Apt 4B')
+    expect(last().body).toContain('Should the rider call you on +971501234567?')
+    expect(last().ids).toEqual(['ord:phone:yes', 'ord:phone:other'])
+    await tap('ord:phone:yes')
+
     // Nothing is placed until the customer confirms the review.
     expect(tables.orders[0].status).toBe('cart')
     expect(last().body).toContain('Please check your order')
     expect(last().body).toContain('Delivery to: 12 Park Avenue, Apt 4B')
+    expect(last().body).toContain('Rider will call: +971501234567')
     expect(last().body).toContain('Total: $27.00')
     expect(last().ids).toEqual(['ord:pay:cash'])
 
@@ -215,7 +248,7 @@ describe('WhatsApp ordering conversation', () => {
     const order = tables.orders[0]
     expect(order).toMatchObject({
       status: 'placed', order_number: 208, payment_method: 'cash', fulfilment: 'delivery',
-      address: '12 Park Avenue, Apt 4B', note: 'no onions', subtotal_minor: 2400, delivery_fee_minor: 300, total_minor: 2700,
+      address: '12 Park Avenue, Apt 4B', contact_phone: '971501234567', note: 'no onions', subtotal_minor: 2400, delivery_fee_minor: 300, total_minor: 2700,
     })
     expect(last().body).toContain('Order #208 confirmed')
     expect(last().body).toContain('Total: $27.00')
@@ -225,18 +258,88 @@ describe('WhatsApp ordering conversation', () => {
     await text('track')
     expect(last().body).toContain('#208 has been sent to the kitchen')
 
-    const kitchen = (action: 'accept' | 'ready' | 'dispatch' | 'complete') =>
-      applyKitchenAction(db as never, { accountId: ACCOUNT, orderId: order.id as string, action, readyMinutes: 25, actorUserId: 'agent' })
+    const kitchen = (action: 'accept' | 'ready' | 'dispatch' | 'complete', riderId?: string) =>
+      applyKitchenAction(db as never, { accountId: ACCOUNT, orderId: order.id as string, action, readyMinutes: 25, actorUserId: 'agent', riderId })
 
-    await expect(kitchen('accept')).resolves.toEqual({ status: 'accepted' })
+    await expect(kitchen('accept')).resolves.toMatchObject({ status: 'accepted', orderNumber: 208 })
     expect(last().body).toContain('ready in about 25 min')
     await expect(kitchen('accept')).rejects.toThrow('already moved on')
     await kitchen('ready')
-    await kitchen('dispatch')
-    expect(last().body).toContain('rider is on the way')
-    await kitchen('complete')
-    expect(sent.at(-2)?.body).toContain('Delivered')
-    expect(last().body).toContain('https://g.page/r/patty/review')
+
+    // Ready → sent with Kofi: Kofi gets the job, the customer hears who is coming.
+    await expect(kitchen('dispatch', RIDER)).resolves.toMatchObject({ status: 'out_for_delivery' })
+    expect(order.rider_id).toBe(RIDER)
+    const job = sent.find((m) => m.to === 'conv-r')!
+    expect(job.body).toContain('New delivery: order #208')
+    expect(job.body).toContain('Collect $27.00 cash')
+    expect(job.body).toContain('+971501234567')
+    expect(job.body).toContain('12 Park Avenue, Apt 4B')
+    expect(job.ids).toEqual([`ord:rd:done:${order.id}`, `ord:rd:issue:${order.id}`])
+    expect(last().to).toBe('conv-1')
+    expect(last().body).toContain('Kofi is on the way with order #208')
+
+    // Kofi taps Delivered: the order closes and the customer is thanked.
+    expect(await riderTap(`ord:rd:done:${order.id}`)).toEqual({ consumed: true })
+    expect(order.status).toBe('completed')
+    const toCustomer = sent.filter((m) => m.to === 'conv-1')
+    expect(toCustomer.at(-2)?.body).toContain('Order #208 has been delivered. Thank you for ordering from Patty Lane!')
+    expect(toCustomer.at(-1)?.body).toContain('https://g.page/r/patty/review')
+    expect(last().to).toBe('conv-r')
+    expect(last().body).toContain('#208 marked as delivered')
+    expect(last().body).toContain('Cash collected: $27.00')
+
+    // A second tap changes nothing.
+    await riderTap(`ord:rd:done:${order.id}`)
+    expect(last().body).toContain('already closed')
+  })
+
+  it('takes a map pin, then the flat number, and a different number to call', async () => {
+    tables.ordering_settings[0].upsell_item_id = null
+    await tap(`ord:item:${BEEF}`)
+    await tap('ord:qty:1')
+    await tap('ord:checkout')
+    await tap('ord:ful:delivery')
+    expect(last().kind).toBe('location')
+
+    expect(await pin(25.0763, 55.1336, 'Marina Mall')).toEqual({ consumed: true })
+    expect(last().body).toContain('Got your location')
+    expect(last().ids).toEqual(['ord:adet:skip'])
+    await text('Flat 601, blue door')
+    expect(tables.orders[0]).toMatchObject({ address: 'Flat 601, blue door, Marina Mall', location_lat: 25.0763, location_lng: 55.1336 })
+
+    await tap('ord:phone:other')
+    expect(last().body).toContain('Type the number')
+    await text('hello?')
+    expect(last().body).toContain("doesn't look like a phone number")
+    await text('050 123 4567')
+    expect(tables.orders[0].contact_phone).toBe('0501234567')
+    expect(last().body).toContain('(map pin saved)')
+    expect(last().body).toContain('Rider will call: 0501234567')
+  })
+
+  it('ignores a pin sent when no address was asked for', async () => {
+    expect(await pin(5.6, -0.18)).toEqual({ consumed: false })
+    expect(sent).toHaveLength(0)
+  })
+
+  it('lets riders go on and off duty, and only close their own deliveries', async () => {
+    expect(await riderText('start')).toEqual({ consumed: true })
+    expect(tables.riders[0].on_duty).toBe(true)
+    expect(last().body).toContain("You're on duty, Kofi")
+    await riderText('Stop')
+    expect(tables.riders[0].on_duty).toBe(false)
+
+    // A customer typing "start" is not a rider: left for the team.
+    expect(await text('start')).toEqual({ consumed: false })
+
+    // An order that isn't Kofi's.
+    tables.orders.push({ id: '00000000-0000-4000-8000-0000000000e1', account_id: ACCOUNT, contact_id: 'contact-1', conversation_id: 'conv-1', status: 'out_for_delivery', fulfilment: 'delivery', rider_id: null, order_number: 300, total_minor: 1000, currency: 'USD', payment_status: 'unpaid' })
+    await riderTap('ord:rd:done:00000000-0000-4000-8000-0000000000e1')
+    expect(tables.orders[0].status).toBe('out_for_delivery')
+    expect(last().body).toContain("isn't assigned to you")
+
+    await riderTap('ord:rd:issue:00000000-0000-4000-8000-0000000000e1')
+    expect(tables.conversations[1].status).toBe('pending')
   })
 
   it('leaves unrelated messages for the team, Flows and the AI agent', async () => {
@@ -273,6 +376,7 @@ describe('WhatsApp ordering conversation', () => {
     await tap('ord:ful:delivery')
     expect(last().body).toContain('5 Ring Road')
     await tap('ord:addr:last')
+    await tap('ord:phone:yes')
     await text('yes')
     const cart = tables.orders.find((o) => o.id !== 'old')!
     expect(cart).toMatchObject({ status: 'placed', address: '5 Ring Road', total_minor: 900 })
