@@ -21,7 +21,7 @@ export default function TermsPage() {
       <article className={PROSE}>
         <h2>The agreement</h2>
         <p>
-          These terms are an agreement between you and <strong>{LEGAL.operator}</strong>, {LEGAL.place}, which runs {P}.
+          These terms are an agreement between you and <strong>{LEGAL.legalName}</strong>, trading as {LEGAL.operator}, {LEGAL.place}, which runs {P}.
           If you use {P} for a business, you accept them on that business&apos;s behalf and confirm you are allowed to.
           Our <Link href="/privacy">privacy policy</Link> explains how we handle personal information.
         </p>
@@ -125,7 +125,7 @@ export default function TermsPage() {
 
         <h2>Contact</h2>
         <p>
-          {LEGAL.operator}, {LEGAL.place}. Email {mail}.
+          {LEGAL.legalName}, trading as {LEGAL.operator}, {LEGAL.place}. Email {mail}.
         </p>
       </article>
     </>

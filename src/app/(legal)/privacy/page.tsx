@@ -21,7 +21,8 @@ export default function PrivacyPage() {
         <h2>Who we are</h2>
         <p>
           {LEGAL.product} is a WhatsApp customer messaging and sales tool operated by{" "}
-          <strong>{LEGAL.operator}</strong>, {LEGAL.place} (&quot;we&quot;, &quot;us&quot;). For anything in this
+          <strong>{LEGAL.legalName}</strong>, trading as {LEGAL.operator}, {LEGAL.place} (&quot;we&quot;,
+          &quot;us&quot;). {LEGAL.legalName} is responsible for the information described here. For anything in this
           policy, email {mail}.
         </p>
         <p>Two groups of people are covered here:</p>
@@ -49,7 +50,8 @@ export default function PrivacyPage() {
         <h3>When you connect WhatsApp and other services</h3>
         <ul>
           <li>Your WhatsApp Business Account ID, phone number ID and the access token Meta issues. The token is encrypted with AES-256-GCM before it is stored.</li>
-          <li>If you use payment requests, your Paystack secret key, encrypted the same way, and the amount, reference and status of each payment request.</li>
+          <li>If you keep using the WhatsApp Business app on the same number, the contacts it shares with us, up to 6 months of past chats (only if you approve sharing them in the app), and the messages you send from the app.</li>
+          <li>If you use payment requests or food ordering, your Paystack secret key, encrypted the same way, and the amount, reference and status of each payment.</li>
           <li>If you set up the AI agent, the API key for the AI provider you choose, encrypted the same way.</li>
           <li>If you create API keys for your own systems, a hashed copy of each key.</li>
         </ul>
@@ -95,17 +97,29 @@ export default function PrivacyPage() {
         <LegalTable
           head={["Provider", "What for"]}
           rows={[
-            ["Supabase", "Database, sign-in, account emails and file storage, hosted in Canada"],
+            ["Supabase", "Database, sign-in, account emails and file storage. Hosted in Canada; Supabase support staff may access it from the United States"],
+            ["Nakroteck", "Hosting the application server, in a Hetzner data centre in Helsinki, Finland"],
             ["Meta (WhatsApp Business Platform)", "Sending and receiving WhatsApp messages and templates"],
-            ["Paystack", "Payment requests, only if you connect your Paystack account"],
-            ["Your chosen AI provider", "AI drafts and replies, only if you add an API key"],
-            ["Our hosting provider", "Running the application servers"],
+            ["Paystack", "Payment requests and food-order payments, only if you connect your own Paystack account. Paystack receives the amount and your contact's name, phone number or email address. Paystack stores data in Ireland and may share it within the Paystack and Stripe group"],
+            ["Your chosen AI provider", "AI drafts and replies, only if you add an API key (for example OpenAI, Anthropic or Groq, in the United States)"],
           ]}
         />
         <p>
-          We may also disclose information if the law requires it, or to protect the rights and safety of our users or
-          the public. If the service is ever sold or merged, this policy continues to apply to the information transferred.
+          We may also disclose information to protect the rights and safety of our users or the public. If the service
+          is ever sold or merged, this policy continues to apply to the information transferred.
         </p>
+
+        <h3>Requests from public authorities</h3>
+        <p>
+          If a court, police force, government agency or other public authority asks us for information, we:
+        </p>
+        <ul>
+          <li>check that the request has a valid legal basis before acting on it;</li>
+          <li>challenge requests that are unlawful or broader than the law allows;</li>
+          <li>disclose only the minimum information the request legally requires;</li>
+          <li>keep a record of each request and how we responded;</li>
+          <li>tell the affected customer, unless the law forbids it.</li>
+        </ul>
 
         <h2>How long we keep it</h2>
         <LegalTable
@@ -166,7 +180,7 @@ export default function PrivacyPage() {
 
         <h2>Contact</h2>
         <p>
-          {LEGAL.operator}, {LEGAL.place}. Email {mail}.
+          {LEGAL.legalName}, trading as {LEGAL.operator}, {LEGAL.place}. Email {mail}.
         </p>
       </article>
     </>
