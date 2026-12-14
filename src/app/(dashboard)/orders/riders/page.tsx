@@ -1,10 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import Link from "next/link";
 import { toast } from "sonner";
 import { useTranslations } from "next-intl";
-import { ArrowLeft, Bike, Loader2, Trash2 } from "lucide-react";
+import { Bike, Loader2, Trash2 } from "lucide-react";
 
 import { useCan } from "@/hooks/use-can";
 import { Button } from "@/components/ui/button";
@@ -12,6 +11,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
+import { useReport } from "@/components/orders/report";
+import { formatMinor } from "@/lib/payments/format";
 
 interface Rider {
   id: string;
@@ -30,6 +31,9 @@ export default function RidersPage() {
   const [phone, setPhone] = useState("");
   const [saving, setSaving] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
+  const { report: today } = useReport("today");
+  const statFor = (id: string) => today?.summary.riders.find((s) => s.rider_id === id);
+  const heldFor = (id: string) => today?.cash_held.find((h) => h.rider_id === id);
 
   const load = useCallback(async () => {
     const res = await fetch("/api/ordering/riders", { cache: "no-store" });
@@ -100,11 +104,7 @@ export default function RidersPage() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-6 p-6">
-      <header className="space-y-3">
-        <Link href="/orders" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
-          <ArrowLeft className="h-4 w-4" />
-          {t("back")}
-        </Link>
+      <header>
         <div>
           <h1 className="text-2xl font-semibold text-foreground">{t("title")}</h1>
           <p className="mt-1 max-w-2xl text-sm text-muted-foreground">{t("description")}</p>
@@ -161,6 +161,14 @@ export default function RidersPage() {
               <div className="min-w-0 flex-1">
                 <p className="font-medium text-foreground">{r.name}</p>
                 <p className="text-sm tabular-nums text-muted-foreground">+{r.phone}</p>
+                {today && (
+                  <p className="mt-0.5 text-xs tabular-nums text-muted-foreground">
+                    {t("statsToday", { count: statFor(r.id)?.deliveries ?? 0 })}
+                    {statFor(r.id)?.avg_delivery_minutes != null &&
+                      `, ${t("statsAvg", { min: statFor(r.id)?.avg_delivery_minutes ?? 0 })}`}
+                    {heldFor(r.id) && `, ${t("statsCash", { amount: formatMinor(heldFor(r.id)?.cash_minor ?? 0, today.currency) })}`}
+                  </p>
+                )}
               </div>
               {r.is_active && (
                 <label className="flex items-center gap-2 text-sm">

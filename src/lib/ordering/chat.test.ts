@@ -336,6 +336,26 @@ describe('WhatsApp ordering conversation', () => {
     expect(tables.riders[0].on_duty).toBe(true)
   })
 
+  it('says when it opens again instead of taking orders while closed', async () => {
+    tables.ordering_settings[0].timezone = 'Asia/Dubai'
+    tables.ordering_settings[0].opening_hours = { mon: [], tue: [], wed: [], thu: [], fri: [], sat: [], sun: [] }
+    expect(await text('menu')).toEqual({ consumed: true })
+    expect(last().body).toContain('Patty Lane is closed right now')
+    expect(last().ids).toEqual(['ord:track', 'ord:team'])
+    await tap('ord:menu')
+    expect(last().body).toContain('closed right now')
+    await tap('ord:team')
+    expect(tables.conversations[0].status).toBe('pending')
+    // Ordinary questions still go to the team and the AI agent.
+    expect(await text('do you deliver to Marina?')).toEqual({ consumed: false })
+    // Riders are not affected.
+    expect(await riderText('start')).toEqual({ consumed: true })
+    expect(tables.riders[0].on_duty).toBe(true)
+    tables.ordering_settings[0].closed_message = 'Back at 6pm!'
+    await text('hi')
+    expect(last().body).toBe('Back at 6pm!')
+  })
+
   it('lets riders go on and off duty, and only close their own deliveries', async () => {
     expect(await riderText('start')).toEqual({ consumed: true })
     expect(tables.riders[0].on_duty).toBe(true)

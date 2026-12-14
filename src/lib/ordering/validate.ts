@@ -4,6 +4,7 @@
  */
 import { toMinorUnits } from '@/lib/payments/format'
 import { CHOICE_NAME_MAX, MAX_CHOICES, type ItemOptions } from './logic'
+import { isValidTimeZone, parseOpeningHours, type OpeningHours } from './hours'
 
 type Result<T> = { ok: true; value: T } | { ok: false; error: string }
 
@@ -143,6 +144,9 @@ export interface SettingsInput {
   upsell_text: string
   review_url: string
   default_ready_minutes: number
+  timezone: string
+  opening_hours: OpeningHours | null
+  closed_message: string
 }
 
 export function parseSettings(body: Record<string, unknown>): Result<SettingsInput> {
@@ -185,6 +189,17 @@ export function parseSettings(body: Record<string, unknown>): Result<SettingsInp
     return { ok: false, error: 'The usual ready time must be 1 to 240 minutes.' }
   }
 
+  const timezone = str(body.timezone) || 'UTC'
+  if (!isValidTimeZone(timezone)) return { ok: false, error: 'Choose your timezone.' }
+  let opening_hours: OpeningHours | null
+  try {
+    opening_hours = parseOpeningHours(body.opening_hours)
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : 'Opening hours are not valid.' }
+  }
+  const closed_message = str(body.closed_message)
+  if (closed_message.length > 300) return { ok: false, error: 'The closed message can be 300 characters at most.' }
+
   return {
     ok: true,
     value: {
@@ -202,6 +217,9 @@ export function parseSettings(body: Record<string, unknown>): Result<SettingsInp
       upsell_text,
       review_url,
       default_ready_minutes,
+      timezone,
+      opening_hours,
+      closed_message,
     },
   }
 }
@@ -222,6 +240,9 @@ export const DEFAULT_ORDERING_SETTINGS = {
   upsell_text: '',
   review_url: '',
   default_ready_minutes: 25,
+  timezone: 'UTC',
+  opening_hours: null,
+  closed_message: '',
 }
 
 export interface RiderInput {
@@ -260,4 +281,27 @@ export function parseRider(body: Record<string, unknown>, partial = false): Resu
     out.on_duty = body.on_duty
   }
   return { ok: true, value: out }
+}
+
+export const EXPENSE_CATEGORIES = ['ingredients', 'packaging', 'rider', 'staff', 'rent', 'utilities', 'marketing', 'other'] as const
+
+export interface ExpenseInput {
+  spent_on: string
+  category: (typeof EXPENSE_CATEGORIES)[number]
+  description: string
+  amount_minor: number
+}
+
+export function parseExpense(body: Record<string, unknown>): Result<ExpenseInput> {
+  const spent_on = str(body.spent_on)
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(spent_on) || Number.isNaN(Date.parse(`${spent_on}T00:00:00Z`))) {
+    return { ok: false, error: 'Choose the date.' }
+  }
+  const category = EXPENSE_CATEGORIES.find((c) => c === body.category)
+  if (!category) return { ok: false, error: 'Choose a category.' }
+  const description = str(body.description)
+  if (description.length > 200) return { ok: false, error: 'The description can be 200 characters at most.' }
+  const amount_minor = money(body.amount, false)
+  if (amount_minor === null) return { ok: false, error: 'Enter the amount, e.g. 45.50.' }
+  return { ok: true, value: { spent_on, category, description, amount_minor } }
 }

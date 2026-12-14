@@ -60,6 +60,7 @@ import {
 } from './logic'
 import { createOrderPaymentLink, onlinePaymentAvailable } from './payment'
 import { applyKitchenAction, KitchenError } from './kitchen'
+import { closedText, isOpenAt, isValidTimeZone, readOpeningHours } from './hours'
 
 type Db = ReturnType<typeof supabaseAdmin>
 
@@ -81,6 +82,9 @@ export interface OrderingSettings {
   upsell_text: string
   review_url: string
   default_ready_minutes: number
+  timezone?: string
+  opening_hours?: unknown
+  closed_message?: string
 }
 
 interface MenuItemRow {
@@ -176,6 +180,12 @@ export async function dispatchInboundToOrdering(input: OrderingDispatchInput): P
       const loc = input.location
       let consumed = false
       await guarded(ctx, async () => {
+        const cart = await findCart(ctx)
+        if (cart && closedNow(ctx) && ['address', 'address_detail'].includes(cart.chat_step)) {
+          await sendClosed(ctx)
+          consumed = true
+          return
+        }
         consumed = await handleLocation(ctx, loc)
       })
       return { consumed }
@@ -184,7 +194,14 @@ export async function dispatchInboundToOrdering(input: OrderingDispatchInput): P
     if (input.message.kind === 'interactive_reply') {
       const id = input.message.reply_id
       if (!id.startsWith(REPLY_PREFIX)) return { consumed: false }
-      await guarded(ctx, () => handleTap(ctx, id.slice(REPLY_PREFIX.length)))
+      const tap = id.slice(REPLY_PREFIX.length)
+      const action = tap.split(':')[0]
+      // Closed: tracking, the team and riders still work; ordering waits.
+      if (closedNow(ctx) && !['track', 'team', 'rd'].includes(action)) {
+        await guarded(ctx, () => sendClosed(ctx))
+        return { consumed: true }
+      }
+      await guarded(ctx, () => handleTap(ctx, tap))
       return { consumed: true }
     }
 
@@ -315,6 +332,19 @@ async function handleText(ctx: Ctx, text: string): Promise<boolean> {
 
   const cart = await findCart(ctx)
   const words = normalizeWords(trimmed)
+
+  if (closedNow(ctx)) {
+    if (words === 'track' || words === 'track my order' || words === 'my order') {
+      await sendTracking(ctx)
+      return true
+    }
+    const midOrder = !!cart && !['browsing', 'done'].includes(cart.chat_step)
+    if (midOrder || matchesKeyword(trimmed, ctx.settings.trigger_keywords)) {
+      await sendClosed(ctx)
+      return true
+    }
+    return false
+  }
 
   if (cart) {
     switch (cart.chat_step) {
@@ -904,6 +934,33 @@ async function finalize(ctx: Ctx, cart: OrderRow, lines: LineRow[]): Promise<voi
   await say(
     ctx,
     `✅ *Order ${ref} confirmed*\n${summary}\n\n${whereText(fresh)}\n${how}\n\nWe've sent it to the kitchen and will message you when it's on the way.`,
+  )
+}
+
+// ------------------------------------------------------------------
+// Opening hours
+// ------------------------------------------------------------------
+
+function closedNow(ctx: Ctx): boolean {
+  const tz = isValidTimeZone(ctx.settings.timezone) ? ctx.settings.timezone : 'UTC'
+  return !isOpenAt(readOpeningHours(ctx.settings.opening_hours), tz, new Date())
+}
+
+async function sendClosed(ctx: Ctx): Promise<void> {
+  const tz = isValidTimeZone(ctx.settings.timezone) ? ctx.settings.timezone : 'UTC'
+  await buttons(
+    ctx,
+    closedText({
+      closedMessage: ctx.settings.closed_message ?? '',
+      businessName: ctx.settings.business_name,
+      hours: readOpeningHours(ctx.settings.opening_hours),
+      tz,
+      at: new Date(),
+    }),
+    [
+      ['track', '📦 Track my order'],
+      ['team', '💬 Talk to our team'],
+    ],
   )
 }
 

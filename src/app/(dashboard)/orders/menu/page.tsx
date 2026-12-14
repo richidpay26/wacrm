@@ -1,10 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import Link from "next/link";
 import { toast } from "sonner";
-import { useTranslations } from "next-intl";
-import { ArrowLeft, ImagePlus, Loader2, Pencil, Plus, Trash2 } from "lucide-react";
+import { useLocale, useTranslations } from "next-intl";
+import { ImagePlus, Loader2, Pencil, Plus, Trash2 } from "lucide-react";
 
 import { useCan } from "@/hooks/use-can";
 import { Button } from "@/components/ui/button";
@@ -69,6 +68,32 @@ interface Settings {
   upsell_text: string;
   review_url: string;
   default_ready_minutes: number;
+  timezone: string;
+  opening_hours: Partial<Record<Day, [string, string][]>> | null;
+  closed_message: string;
+}
+
+const DAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const;
+type Day = (typeof DAYS)[number];
+type DayHours = { open: boolean; from: string; to: string };
+
+function timeZones(current: string): string[] {
+  let all: string[] = [];
+  try {
+    all = (Intl as unknown as { supportedValuesOf?: (k: string) => string[] }).supportedValuesOf?.("timeZone") ?? [];
+  } catch {
+    all = [];
+  }
+  return [...new Set([current, "UTC", ...all])];
+}
+
+function toDayHours(h: Settings["opening_hours"]): Record<Day, DayHours> {
+  return Object.fromEntries(
+    DAYS.map((d) => {
+      const span = h?.[d]?.[0];
+      return [d, span ? { open: true, from: span[0], to: span[1] } : { open: !h, from: "09:00", to: "22:00" }];
+    }),
+  ) as Record<Day, DayHours>;
 }
 
 const CURRENCIES = ["USD", "GHS", "NGN", "KES", "ZAR", "XOF", "EUR", "GBP", "AED", "CAD"];
@@ -171,11 +196,7 @@ export default function MenuPage() {
 
   return (
     <div className="space-y-6 p-6">
-      <header className="space-y-3">
-        <Link href="/orders" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
-          <ArrowLeft className="h-4 w-4" />
-          {t("back")}
-        </Link>
+      <header>
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <h1 className="text-2xl font-semibold text-foreground">{t("title")}</h1>
@@ -662,6 +683,20 @@ function SettingsForm({
   const [keywords, setKeywords] = useState(initial.trigger_keywords.join(", "));
   const [fee, setFee] = useState(minorToInput(initial.delivery_fee_minor));
   const [saving, setSaving] = useState(false);
+  const [useHours, setUseHours] = useState(initial.opening_hours !== null);
+  const [week, setWeek] = useState(() => toDayHours(initial.opening_hours));
+  const locale = useLocale();
+  const zones = useMemo(() => timeZones(initial.timezone), [initial.timezone]);
+  const browserZone = useMemo(() => {
+    try {
+      return Intl.DateTimeFormat().resolvedOptions().timeZone;
+    } catch {
+      return "";
+    }
+  }, []);
+  const dayName = (i: number) =>
+    new Intl.DateTimeFormat(locale, { weekday: "long", timeZone: "UTC" }).format(new Date(Date.UTC(2026, 11, 14 + i)));
+  const setDay = (d: Day, patch: Partial<DayHours>) => setWeek((w) => ({ ...w, [d]: { ...w[d], ...patch } }));
   const set = <K extends keyof Settings>(k: K, v: Settings[K]) => setS((prev) => ({ ...prev, [k]: v }));
   const onlineBlocked = !payments || payments.currency !== s.currency;
 
@@ -672,6 +707,9 @@ function SettingsForm({
         ...s,
         trigger_keywords: keywords.split(","),
         delivery_fee: fee,
+        opening_hours: useHours
+          ? Object.fromEntries(DAYS.map((d) => [d, week[d].open ? [[week[d].from, week[d].to]] : []]))
+          : null,
       });
       onSaved(json.data);
       setS(json.data);
@@ -743,6 +781,89 @@ function SettingsForm({
           />
           <p className="text-xs text-muted-foreground">{t("readyMinutesHint")}</p>
         </div>
+      </section>
+
+      <section className="space-y-3">
+        <h2 className="text-sm font-semibold text-foreground">{t("hoursTitle")}</h2>
+        <div className="space-y-1.5">
+          <Label htmlFor="tz">{t("timezone")}</Label>
+          <select
+            id="tz"
+            value={s.timezone}
+            onChange={(e) => set("timezone", e.target.value)}
+            className="h-8 w-full max-w-sm rounded-lg border border-input bg-transparent px-2.5 text-sm"
+          >
+            {zones.map((z) => (
+              <option key={z} value={z}>{z.replace(/_/g, " ")}</option>
+            ))}
+          </select>
+          <p className="text-xs text-muted-foreground">
+            {t("timezoneHint")}
+            {browserZone && browserZone !== s.timezone && (
+              <>
+                {" "}
+                <button type="button" className="font-medium text-primary underline underline-offset-2" onClick={() => set("timezone", browserZone)}>
+                  {t("useTimezone", { zone: browserZone.replace(/_/g, " ") })}
+                </button>
+              </>
+            )}
+          </p>
+        </div>
+        <label className={row}>
+          <span>
+            <span className="block text-sm">{t("useHours")}</span>
+            <span className="block text-xs text-muted-foreground">{useHours ? t("useHoursOn") : t("useHoursOff")}</span>
+          </span>
+          <Switch checked={useHours} onCheckedChange={setUseHours} />
+        </label>
+        {useHours && (
+          <div className="divide-y divide-border rounded-md border border-border">
+            {DAYS.map((d, i) => (
+              <div key={d} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2">
+                <label className="flex w-36 items-center gap-2 text-sm">
+                  <Switch checked={week[d].open} onCheckedChange={(v) => setDay(d, { open: v })} aria-label={t("openOn", { day: dayName(i) })} />
+                  {dayName(i)}
+                </label>
+                {week[d].open ? (
+                  <div className="flex items-center gap-2 text-sm">
+                    <Input
+                      type="time"
+                      className="w-28"
+                      value={week[d].from}
+                      onChange={(e) => setDay(d, { from: e.target.value })}
+                      aria-label={t("opensAt", { day: dayName(i) })}
+                    />
+                    <span className="text-muted-foreground">{t("to")}</span>
+                    <Input
+                      type="time"
+                      className="w-28"
+                      value={week[d].to}
+                      onChange={(e) => setDay(d, { to: e.target.value })}
+                      aria-label={t("closesAt", { day: dayName(i) })}
+                    />
+                  </div>
+                ) : (
+                  <span className="text-sm text-muted-foreground">{t("closedAllDay")}</span>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+        {useHours && <p className="text-xs text-muted-foreground">{t("lateHint")}</p>}
+        {useHours && (
+          <div className="space-y-1.5">
+            <Label htmlFor="closed-msg">{t("closedMessage")}</Label>
+            <Textarea
+              id="closed-msg"
+              rows={2}
+              maxLength={300}
+              value={s.closed_message}
+              onChange={(e) => set("closed_message", e.target.value)}
+              placeholder={t("closedMessagePlaceholder")}
+            />
+            <p className="text-xs text-muted-foreground">{t("closedMessageHint")}</p>
+          </div>
+        )}
       </section>
 
       <section className="space-y-3">

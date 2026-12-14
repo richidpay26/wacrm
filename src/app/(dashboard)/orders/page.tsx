@@ -18,14 +18,13 @@ import {
   Minus,
   Plus,
   ShoppingBag,
-  UtensilsCrossed,
   X,
 } from "lucide-react";
 
 import { createClient } from "@/lib/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { useCan } from "@/hooks/use-can";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { formatMinor } from "@/lib/payments/format";
 import { cn } from "@/lib/utils";
 import type { KitchenAction, OrderStatus } from "@/lib/ordering/logic";
@@ -235,14 +234,6 @@ export default function OrdersBoardPage() {
             {sound ? <Bell className="h-4 w-4" /> : <BellOff className="h-4 w-4" />}
             {sound ? t("soundOn") : t("soundOff")}
           </Button>
-          <Link href="/orders/riders" className={buttonVariants({ variant: "outline" })}>
-            <Bike className="h-4 w-4" />
-            {t("riders")}
-          </Link>
-          <Link href="/orders/menu" className={buttonVariants({ variant: "outline" })}>
-            <UtensilsCrossed className="h-4 w-4" />
-            {t("editMenu")}
-          </Link>
         </div>
       </header>
 
