@@ -47,7 +47,10 @@
     "menuProfile": "Perfil",
     "menuSettings": "Configuración",
     "menuSignOut": "Cerrar sesión",
-    "orders": "Pedidos"
+    "orders": "Pedidos",
+    "overview": "Resumen",
+    "groupOrders": "Pedidos",
+    "platform": "Plataforma"
   },
   "Header": {
     "dashboard": "Panel",
@@ -2066,7 +2069,8 @@
       "payments": "Pagos",
       "inbox": "Bandeja de entrada",
       "members": "Miembros del equipo",
-      "api": "Claves de API"
+      "api": "Claves de API",
+      "billing": "Facturación"
     },
     "groups": {
       "account": "Cuenta",
@@ -2377,6 +2381,30 @@
       "webhookTitle": "Webhook de Paystack (opcional)",
       "webhookBody": "Una cuenta de Paystack tiene una sola dirección de webhook. Usa esta solo si ningún otro sitio usa esa cuenta de Paystack.",
       "copy": "Copiar dirección"
+    },
+    "billing": {
+      "title": "Facturación",
+      "description": "Facturas de la plataforma por tus pedidos.",
+      "descriptionRate": "Cada mes se te factura el {rate}% del total en comida de tus pedidos completados. Los gastos de envío no cuentan.",
+      "adminsOnly": "Solo los propietarios y administradores pueden ver la facturación.",
+      "loadError": "No se pudieron cargar tus facturas. Actualiza la página para intentarlo de nuevo.",
+      "empty": "Aún no hay facturas. La primera llega tras tu primer mes completo.",
+      "howToPay": "Cómo pagar",
+      "line": "{number}: {orders} pedidos, {base} en comida al {rate}%",
+      "dueOn": "Vence el {date}",
+      "paidOn": "Pagada el {date}",
+      "pay": "Pagar {amount}",
+      "payError": "No se pudo iniciar el pago. Inténtalo de nuevo.",
+      "return": {
+        "checking": "Comprobando tu pago",
+        "paidTitle": "Pago recibido",
+        "paidBody": "La factura {number} está pagada. Gracias.",
+        "pendingTitle": "El pago aún no está confirmado",
+        "pendingBody": "Paystack aún no lo ha confirmado. Si el dinero salió de tu cuenta, vuelve a comprobarlo en unos minutos.",
+        "failedTitle": "No pudimos confirmar este pago",
+        "failedBody": "No se marcó nada como pagado. Inténtalo de nuevo desde Facturación o contáctanos.",
+        "back": "Volver a facturación"
+      }
     }
   },
   "SignupPage": {

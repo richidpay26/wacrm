@@ -47,7 +47,10 @@
     "menuProfile": "Perfil",
     "menuSettings": "Configurações",
     "menuSignOut": "Sair",
-    "orders": "Pedidos"
+    "orders": "Pedidos",
+    "overview": "Resumo",
+    "groupOrders": "Pedidos",
+    "platform": "Plataforma"
   },
   "Header": {
     "dashboard": "Painel",
@@ -2066,7 +2069,8 @@
       "payments": "Pagamentos",
       "inbox": "Caixa de entrada",
       "members": "Membros da equipe",
-      "api": "Chaves de API"
+      "api": "Chaves de API",
+      "billing": "Faturação"
     },
     "groups": {
       "account": "Conta",
@@ -2377,6 +2381,30 @@
       "webhookTitle": "Webhook da Paystack (opcional)",
       "webhookBody": "Uma conta Paystack tem um único endereço de webhook. Use este apenas se nenhum outro site usar essa conta Paystack.",
       "copy": "Copiar endereço"
+    },
+    "billing": {
+      "title": "Faturação",
+      "description": "Faturas da plataforma pelos seus pedidos.",
+      "descriptionRate": "Todos os meses é faturado {rate}% do total em comida dos seus pedidos concluídos. As taxas de entrega não contam.",
+      "adminsOnly": "Só os proprietários e administradores podem ver a faturação.",
+      "loadError": "Não foi possível carregar as faturas. Atualize a página para tentar de novo.",
+      "empty": "Ainda não há faturas. A primeira chega depois do seu primeiro mês completo.",
+      "howToPay": "Como pagar",
+      "line": "{number}: {orders} pedidos, {base} em comida a {rate}%",
+      "dueOn": "Vence a {date}",
+      "paidOn": "Paga a {date}",
+      "pay": "Pagar {amount}",
+      "payError": "Não foi possível iniciar o pagamento. Tente de novo.",
+      "return": {
+        "checking": "A verificar o pagamento",
+        "paidTitle": "Pagamento recebido",
+        "paidBody": "A fatura {number} está paga. Obrigado.",
+        "pendingTitle": "Pagamento ainda não confirmado",
+        "pendingBody": "O Paystack ainda não o confirmou. Se o dinheiro saiu da sua conta, verifique de novo dentro de alguns minutos.",
+        "failedTitle": "Não conseguimos confirmar este pagamento",
+        "failedBody": "Nada foi marcado como pago. Tente de novo a partir da Faturação ou contacte-nos.",
+        "back": "Voltar à faturação"
+      }
     }
   },
   "SignupPage": {

@@ -1,6 +1,7 @@
 import { NextResponse, after } from 'next/server'
 import { supabaseAdmin } from '@/lib/automations/admin-client'
-import { verifyWebhookSignature } from '@/lib/payments/paystack'
+import { verifyTransaction, verifyWebhookSignature } from '@/lib/payments/paystack'
+import { BILLING_REF_PREFIX, confirmInvoicePayment, platformPaystackKey } from '@/lib/platform/billing'
 import { confirmPayment, loadPaymentSecret, loadRequestByReference } from '@/lib/payments/confirm'
 
 export const maxDuration = 60
@@ -30,6 +31,21 @@ export async function POST(request: Request) {
   }
 
   const reference = event.data?.reference
+  // Platform commission payments: signed with the platform's own key.
+  if (event.event === 'charge.success' && typeof reference === 'string' && reference.startsWith(BILLING_REF_PREFIX)) {
+    const key = platformPaystackKey()
+    if (!key || !verifyWebhookSignature(raw, request.headers.get('x-paystack-signature'), key)) {
+      return NextResponse.json({ error: 'Invalid signature' }, { status: 401 })
+    }
+    after(async () => {
+      try {
+        await confirmInvoicePayment(supabaseAdmin(), reference, verifyTransaction)
+      } catch (err) {
+        console.error('[payments/webhook] billing confirm failed:', err)
+      }
+    })
+    return NextResponse.json({ status: 'received' })
+  }
   if (event.event !== 'charge.success' || typeof reference !== 'string' || !reference.startsWith('wcr_')) {
     return NextResponse.json({ status: 'ignored' })
   }

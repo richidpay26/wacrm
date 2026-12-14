@@ -6,6 +6,7 @@ import { useTranslations } from 'next-intl'
 
 import { createClient } from '@/lib/supabase/client'
 import { useAuth } from '@/hooks/use-auth'
+import { useAccountPlan } from '@/hooks/use-account-plan'
 import { useRealtime } from '@/hooks/use-realtime'
 import { Button } from '@/components/ui/button'
 import { loadActivity } from '@/lib/dashboard/queries'
@@ -35,6 +36,14 @@ const POLL_MS = 60_000
 const REALTIME_DEBOUNCE_MS = 2_000
 
 export default function DashboardPage() {
+  // Restaurant businesses start on their sales overview, not the CRM home.
+  const router = useRouter()
+  const plan = useAccountPlan()
+  const restaurant = plan?.business_type === 'restaurant'
+  useEffect(() => {
+    if (restaurant) router.replace('/orders/overview')
+  }, [restaurant, router])
+  if (restaurant) return null
   return (
     <Suspense fallback={null}>
       <DashboardPageInner />

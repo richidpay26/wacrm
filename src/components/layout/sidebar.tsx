@@ -11,6 +11,8 @@ import { useClosingCount } from "@/hooks/use-closing-count";
 import {
   Bell,
   Bot,
+  Building2,
+  ChartColumn,
   Crown,
   GitBranch,
   LayoutDashboard,
@@ -29,6 +31,7 @@ import {
   UtensilsCrossed,
 } from "lucide-react";
 import type { AccountRole } from "@/lib/auth/roles";
+import { useAccountPlan } from "@/hooks/use-account-plan";
 
 // Per-role chip metadata used in the sidebar's account strip + the
 // Members tab roster. Keeping this near both consumers in a single
@@ -127,6 +130,38 @@ const navGroups: { labelKey: string | null; items: NavItem[] }[] = [
   },
 ];
 
+/**
+ * Restaurant businesses: ordering first, then talking to customers.
+ * The CRM-only screens (pipelines, broadcasts, automations, flows, AI
+ * agents) stay reachable by URL but leave the menu.
+ */
+const restaurantNavGroups: { labelKey: string | null; items: NavItem[] }[] = [
+  {
+    labelKey: null,
+    items: [{ href: "/orders/overview", labelKey: "overview", icon: ChartColumn }],
+  },
+  {
+    labelKey: "groupOrders",
+    items: [{ href: "/orders", labelKey: "orders", icon: UtensilsCrossed }],
+  },
+  {
+    labelKey: "groupTalk",
+    items: [
+      { href: "/inbox", labelKey: "inbox", icon: MessageSquare },
+      { href: "/notifications", labelKey: "notifications", icon: Bell },
+      { href: "/contacts", labelKey: "contacts", icon: Users },
+    ],
+  },
+];
+
+/** Exact-or-below match, except the restaurant Overview owns its own tab. */
+function navActive(pathname: string, href: string): boolean {
+  if (pathname === href) return true;
+  if (href === "/dashboard") return false;
+  if (href === "/orders" && pathname.startsWith("/orders/overview")) return false;
+  return pathname.startsWith(href + "/");
+}
+
 const bottomNavItems = [
   { href: "/settings", labelKey: "settings", icon: Settings },
 ];
@@ -146,6 +181,13 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
   const totalUnread = useTotalUnread();
   const unreadNotifications = useUnreadNotifications();
   const closingCount = useClosingCount();
+  const plan = useAccountPlan();
+  const restaurant = plan?.business_type === "restaurant";
+  const groups = restaurant ? restaurantNavGroups : navGroups;
+  const homeHref = restaurant ? "/orders/overview" : "/dashboard";
+  const bottomItems = plan?.is_platform_admin
+    ? [{ href: "/platform", labelKey: "platform", icon: Building2 }, ...bottomNavItems]
+    : bottomNavItems;
   // Only surface the account-name strip when it actually carries
   // information. A solo user's personal account is named after them
   // (the 017 signup trigger seeds it from `full_name`), so showing it
@@ -214,7 +256,7 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
         {/* Logo row. On mobile we put a close button here; on desktop the
             close button is hidden since the sidebar is always-visible. */}
         <div className="flex h-14 shrink-0 items-center justify-between gap-2 border-b border-border px-4">
-          <Link href="/dashboard" className="flex items-center gap-2">
+          <Link href={homeHref} className="flex items-center gap-2">
             <div
               aria-hidden="true"
               className="flex h-7 w-7 items-center justify-center rounded-lg bg-primary text-[13px] font-extrabold text-primary-foreground"
@@ -237,7 +279,7 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
 
         {/* Main navigation */}
         <nav className="flex-1 overflow-y-auto px-3 py-4">
-          {navGroups.map((group, gi) => (
+          {groups.map((group, gi) => (
             <div key={group.labelKey ?? "home"} className={gi > 0 ? "mt-5" : undefined}>
               {group.labelKey && (
                 <p className="px-3 pb-1.5 text-xs font-semibold text-muted-foreground">
@@ -246,9 +288,7 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
               )}
               <ul className="flex flex-col gap-0.5">
                 {group.items.map((item) => {
-                  const isActive =
-                    pathname === item.href ||
-                    (item.href !== "/dashboard" && pathname.startsWith(item.href));
+                  const isActive = navActive(pathname, item.href);
 
                   const showUnreadDot =
                     item.href === "/inbox" && totalUnread > 0 && !isActive;
@@ -318,7 +358,7 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
           <div className="my-4 border-t border-border" />
 
           <ul className="flex flex-col gap-1">
-            {bottomNavItems.map((item) => {
+            {bottomItems.map((item) => {
               const isActive = pathname.startsWith(item.href);
               return (
                 <li key={item.href}>

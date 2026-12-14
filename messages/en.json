@@ -47,7 +47,10 @@
     "menuProfile": "Profile",
     "menuSettings": "Settings",
     "menuSignOut": "Sign out",
-    "orders": "Orders"
+    "orders": "Orders",
+    "overview": "Overview",
+    "groupOrders": "Orders",
+    "platform": "Platform"
   },
   "Header": {
     "dashboard": "Dashboard",
@@ -2066,7 +2069,8 @@
       "payments": "Payments",
       "inbox": "Inbox",
       "members": "Team members",
-      "api": "API keys"
+      "api": "API keys",
+      "billing": "Billing"
     },
     "groups": {
       "account": "Account",
@@ -2377,6 +2381,30 @@
       "webhookTitle": "Paystack webhook (optional)",
       "webhookBody": "A Paystack account has one webhook address. Only set it to this one if no other site uses that Paystack account.",
       "copy": "Copy address"
+    },
+    "billing": {
+      "title": "Billing",
+      "description": "Invoices from the platform for your orders.",
+      "descriptionRate": "Each month you are invoiced {rate}% of the food total of your completed orders. Delivery fees are not counted.",
+      "adminsOnly": "Only account owners and admins can see billing.",
+      "loadError": "Could not load your invoices. Refresh the page to try again.",
+      "empty": "No invoices yet. Your first one arrives after your first full month.",
+      "howToPay": "How to pay",
+      "line": "{number}: {orders} orders, {base} food at {rate}%",
+      "dueOn": "Due {date}",
+      "paidOn": "Paid {date}",
+      "pay": "Pay {amount}",
+      "payError": "Could not start the payment. Try again.",
+      "return": {
+        "checking": "Checking your payment",
+        "paidTitle": "Payment received",
+        "paidBody": "Invoice {number} is paid. Thank you.",
+        "pendingTitle": "Payment not confirmed yet",
+        "pendingBody": "Paystack has not confirmed it yet. If money left your account, check again in a few minutes.",
+        "failedTitle": "We could not confirm this payment",
+        "failedBody": "Nothing was marked paid. Try again from Billing, or contact us.",
+        "back": "Back to billing"
+      }
     }
   },
   "SignupPage": {
