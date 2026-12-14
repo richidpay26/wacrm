@@ -12,6 +12,7 @@ import { formatMinor } from "@/lib/payments/format";
 import { SetupLinkBox } from "@/components/platform/setup-link-box";
 import { monthName, percent, shortDate, type Business, type Invoice } from "@/components/platform/types";
 import { cn } from "@/lib/utils";
+import { PRESETS_LIST } from "@/lib/platform/presets";
 
 export default function PlatformBusinessPage() {
   const { id } = useParams<{ id: string }>();
@@ -140,8 +141,11 @@ function PlanForm({ business, onSaved }: { business: Business; onSaved: (b: Busi
             onChange={(e) => setType(e.target.value as Business["business_type"])}
             className="h-8 w-full rounded-lg border border-input bg-transparent px-2.5 text-sm"
           >
-            <option value="restaurant">Restaurant (ordering first)</option>
-            <option value="crm">CRM (full menu)</option>
+            {PRESETS_LIST.map((p) => (
+              <option key={p.type} value={p.type}>
+                {p.label}
+              </option>
+            ))}
           </select>
         </div>
         <div className="space-y-1.5">

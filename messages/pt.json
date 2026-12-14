@@ -2730,6 +2730,24 @@
       "askEmail": "Obrigado, {name}! Qual é o seu e-mail profissional?",
       "askCompany": "Quase lá — qual é o nome da sua empresa?",
       "handoffNote": "Novo lead — nome={name}, e-mail={email}, empresa={company}."
+    },
+    "appointment_request": {
+      "name": "Pedido de marcação",
+      "description": "Os clientes escrevem uma palavra-chave, indicam o nome, o serviço e o dia e a hora preferidos, e a sua equipa confirma a marcação.",
+      "keywords": "marcar,agendar,consulta",
+      "intro": "Olá! 👋 Vamos fazer a sua marcação. Vou fazer três perguntas rápidas.",
+      "askName": "Qual é o seu nome?",
+      "askService": "Obrigado, {name}! Que serviço pretende?",
+      "askTime": "Que dia e hora lhe dão mais jeito?",
+      "confirm": "Obrigado. A nossa equipa vai confirmar a sua marcação aqui em breve.",
+      "handoffNote": "Pedido de marcação, nome={name}, serviço={service}, hora preferida={time}. Confirme a marcação com o cliente."
+    },
+    "prescription_photo": {
+      "name": "Foto da receita",
+      "description": "Os clientes enviam uma foto da receita e um farmacêutico responde no chat. O bot não vende nada.",
+      "keywords": "receita,renovar",
+      "askPhoto": "Envie uma foto nítida da sua receita. Um farmacêutico vai responder aqui.",
+      "handoffNote": "O cliente está a enviar uma foto da receita. Um farmacêutico deve responder."
     }
   },
   "LibErrors": {
@@ -3296,7 +3314,9 @@
       "choiceNameAria": "Nome da opção {n}",
       "choiceExtraAria": "Preço extra da opção {n} em {currency}",
       "removeChoiceAria": "Remover opção {n}",
-      "addChoice": "Adicionar opção"
+      "addChoice": "Adicionar opção",
+      "noMedicinesTitle": "Não é possível vender medicamentos no WhatsApp",
+      "noMedicinesBody": "O WhatsApp não permite vender medicamentos, com ou sem receita. Liste aqui apenas produtos que não sejam medicamentos. Os clientes podem enviar uma foto da receita e a sua equipa responde na caixa de entrada."
     },
     "settings": {
       "readOnly": "Só administradores podem alterar estas configurações.",
@@ -3581,5 +3601,44 @@
     "expiredTitle": "As respostas do WhatsApp estão pausadas",
     "expiredBody": "A conexão do WhatsApp expirou. As mensagens dos clientes continuam chegando, mas as respostas só serão enviadas depois que você reconectar.",
     "reconnect": "Reconectar WhatsApp"
+  },
+  "OrdersRetail": {
+    "board": {
+      "editMenu": "Produtos e definições",
+      "offNoticeLink": "Configure os seus produtos",
+      "colCooking": "Em preparação",
+      "emptyCooking": "Nada em preparação"
+    },
+    "menu": {
+      "title": "Produtos",
+      "description": "Os clientes enviam uma palavra como \"loja\" no WhatsApp e encomendam desta lista. Preços, fotos e disponibilidade são atualizados assim que guarda.",
+      "tabMenu": "Produtos",
+      "loadError": "Não foi possível carregar os seus produtos.",
+      "categoryHint": "Aparece como uma linha na lista de produtos do WhatsApp.",
+      "showCategory": "Mostrar na lista de produtos"
+    },
+    "settings": {
+      "enabledHint": "Quando ativo, as palavras de abertura abaixo mostram os seus produtos em vez de irem para Fluxos ou para o agente de IA.",
+      "welcomeHint": "Enviado com três botões: Ver produtos, Acompanhar a encomenda e Falar com a equipa. Deixe vazio para usar o texto predefinido.",
+      "keywords": "Palavras que abrem a lista de produtos",
+      "keywordsHint": "Separe com vírgulas. A mensagem inteira tem de coincidir: \"olá\" abre a lista de produtos, mas \"olá, estão abertos hoje?\" vai para a sua equipa.",
+      "readyMinutesHint": "Preenchido quando a sua equipa aceita uma encomenda. Pode ser alterado em cada encomenda.",
+      "currency": "Moeda dos produtos",
+      "onlineHint": "Os clientes recebem um link seguro para pagar com cartão ou dinheiro móvel. A encomenda chega à equipa quando estiver paga.",
+      "onlineCurrencyMismatch": "O Paystack cobra em {currency}. Defina a moeda dos produtos como {currency} para o usar.",
+      "closedMessagePlaceholder": "Lamentamos, estamos fechados neste momento."
+    },
+    "nav": {
+      "menu": "Produtos e definições"
+    },
+    "status": {
+      "accepted": "Em preparação"
+    },
+    "overview": {
+      "salesSplit": "{food} em produtos, {fees} em entregas"
+    },
+    "accounting": {
+      "colFood": "Produtos"
+    }
   }
 }

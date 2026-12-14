@@ -1,3 +1,4 @@
+import { presetFor, type BusinessType } from './presets'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { localDate } from '@/lib/ordering/hours'
 import { monthCommission } from './invoices'
@@ -10,7 +11,7 @@ export interface BusinessSummary {
   owner_email: string
   owner_name: string
   members: number
-  business_type: 'crm' | 'restaurant'
+  business_type: BusinessType
   commission_bps: number
   managed: boolean
   whatsapp: 'connected' | 'disconnected' | 'none'
@@ -61,7 +62,7 @@ export async function loadBusinesses(db: SupabaseClient, onlyId?: string, now = 
       owner_email: (owner?.email as string | undefined) ?? '',
       owner_name: (owner?.full_name as string | undefined) ?? '',
       members: members.length,
-      business_type: plan?.business_type === 'restaurant' ? 'restaurant' : 'crm',
+      business_type: presetFor(plan?.business_type).type,
       commission_bps: bps,
       managed: !!plan,
       whatsapp: w ? (w.status === 'connected' ? 'connected' : 'disconnected') : 'none',

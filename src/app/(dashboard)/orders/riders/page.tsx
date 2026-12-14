@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
-import { useTranslations } from "next-intl";
 import { Bike, Loader2, Trash2 } from "lucide-react";
 
 import { useCan } from "@/hooks/use-can";
@@ -13,6 +12,7 @@ import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 import { useReport } from "@/components/orders/report";
 import { formatMinor } from "@/lib/payments/format";
+import { useOrdersT } from "@/hooks/use-orders-t";
 
 interface Rider {
   id: string;
@@ -23,7 +23,7 @@ interface Rider {
 }
 
 export default function RidersPage() {
-  const t = useTranslations("Orders.riders");
+  const t = useOrdersT("riders");
   const canManage = useCan("edit-settings");
   const canAct = useCan("send-messages");
   const [riders, setRiders] = useState<Rider[] | null>(null);

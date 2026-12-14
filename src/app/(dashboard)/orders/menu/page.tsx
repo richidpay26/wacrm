@@ -2,8 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import { useLocale, useTranslations } from "next-intl";
-import { ImagePlus, Loader2, Pencil, Plus, Trash2 } from "lucide-react";
+import { useLocale } from "next-intl";
+import { ImagePlus, Loader2, Pencil, Plus, ShieldAlert, Trash2 } from "lucide-react";
 
 import { useCan } from "@/hooks/use-can";
 import { Button } from "@/components/ui/button";
@@ -22,6 +22,9 @@ import {
 import { formatMinor } from "@/lib/payments/format";
 import { uploadAccountMedia, MEDIA_MAX_BYTES_BY_KIND } from "@/lib/storage/upload-media";
 import { cn } from "@/lib/utils";
+import { useOrdersT } from "@/hooks/use-orders-t";
+import { useAccountPlan } from "@/hooks/use-account-plan";
+import { presetFor } from "@/lib/platform/presets";
 
 interface Category {
   id: string;
@@ -115,7 +118,9 @@ async function send(url: string, method: string, body?: unknown) {
 const minorToInput = (m: number) => (m / 100).toFixed(2).replace(/\.00$/, "");
 
 export default function MenuPage() {
-  const t = useTranslations("Orders.menu");
+  const t = useOrdersT("menu");
+  const plan = useAccountPlan();
+  const noMedicines = presetFor(plan?.business_type).noMedicines === true;
   const canEdit = useCan("edit-settings");
   const [tab, setTab] = useState<"menu" | "settings">("menu");
   const [categories, setCategories] = useState<Category[] | null>(null);
@@ -213,6 +218,18 @@ export default function MenuPage() {
             {settings.is_enabled ? t("statusOn") : t("statusOff")}
           </span>
         </div>
+        {noMedicines && (
+          <div
+            role="note"
+            className="mt-4 flex max-w-2xl gap-3 rounded-lg border border-status-warning/40 bg-status-warning/10 p-3 text-sm"
+          >
+            <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-status-warning" aria-hidden />
+            <div>
+              <p className="font-semibold text-foreground">{t("noMedicinesTitle")}</p>
+              <p className="mt-0.5 text-muted-foreground">{t("noMedicinesBody")}</p>
+            </div>
+          </div>
+        )}
         <div role="tablist" className="inline-flex rounded-lg border border-border bg-muted p-0.5">
           {(["menu", "settings"] as const).map((k) => (
             <button
@@ -386,7 +403,7 @@ function CategoryDialog({
   onClose: () => void;
   onSaved: () => Promise<void>;
 }) {
-  const t = useTranslations("Orders.menu");
+  const t = useOrdersT("menu");
   const [name, setName] = useState(value.name ?? "");
   const [description, setDescription] = useState(value.description ?? "");
   const [active, setActive] = useState(value.is_active ?? true);
@@ -459,7 +476,7 @@ function ItemDialog({
   onClose: () => void;
   onSaved: () => Promise<void>;
 }) {
-  const t = useTranslations("Orders.menu");
+  const t = useOrdersT("menu");
   const [categoryId, setCategoryId] = useState(value.category_id ?? categories[0]?.id ?? "");
   const [name, setName] = useState(value.name ?? "");
   const [description, setDescription] = useState(value.description ?? "");
@@ -678,7 +695,7 @@ function SettingsForm({
   canEdit: boolean;
   onSaved: (s: Settings) => void;
 }) {
-  const t = useTranslations("Orders.settings");
+  const t = useOrdersT("settings");
   const [s, setS] = useState(initial);
   const [keywords, setKeywords] = useState(initial.trigger_keywords.join(", "));
   const [fee, setFee] = useState(minorToInput(initial.delivery_fee_minor));

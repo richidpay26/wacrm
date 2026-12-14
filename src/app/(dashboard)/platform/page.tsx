@@ -12,6 +12,7 @@ import { formatMinor } from "@/lib/payments/format";
 import { SetupLinkBox } from "@/components/platform/setup-link-box";
 import { monthName, percent, type Business } from "@/components/platform/types";
 import { cn } from "@/lib/utils";
+import { PRESETS_LIST, presetFor } from "@/lib/platform/presets";
 
 const SELECT = "h-8 w-full rounded-lg border border-input bg-transparent px-2.5 text-sm";
 
@@ -162,12 +163,12 @@ function BusinessTable({ title, hint, rows, empty }: { title: string; hint?: str
                     <p className="text-xs text-muted-foreground">{b.owner_email || "No owner email"}</p>
                   </td>
                   <td className="px-4 py-3">
-                    <p className="text-foreground">{b.business_type === "restaurant" ? "Restaurant" : "CRM"}</p>
+                    <p className="text-foreground">{presetFor(b.business_type).label}</p>
                     <p className="text-xs text-muted-foreground">{b.managed ? `${percent(b.commission_bps)}% commission` : "No plan"}</p>
                   </td>
                   <td className="hidden px-4 py-3 md:table-cell">
                     <Flag ok={b.whatsapp === "connected"} label={b.whatsapp === "connected" ? "WhatsApp connected" : b.whatsapp === "disconnected" ? "WhatsApp disconnected" : "No WhatsApp yet"} />
-                    {b.business_type === "restaurant" && (
+                    {presetFor(b.business_type).ordering && (
                       <Flag ok={b.ordering_enabled} label={b.ordering_enabled ? "Taking orders" : "Ordering off"} />
                     )}
                   </td>
@@ -274,10 +275,13 @@ function CreateBusiness({
         <Field id="nb-name" label="Business name">
           <Input id="nb-name" required maxLength={60} value={form.business_name} onChange={set("business_name")} placeholder="Mama's Kitchen" />
         </Field>
-        <Field id="nb-type" label="Kind of business">
+        <Field id="nb-type" label="Kind of business" hint={presetFor(form.business_type).description}>
           <select id="nb-type" className={SELECT} value={form.business_type} onChange={set("business_type")}>
-            <option value="restaurant">Restaurant (ordering first)</option>
-            <option value="crm">CRM (full menu)</option>
+            {PRESETS_LIST.map((p) => (
+              <option key={p.type} value={p.type}>
+                {p.label}
+              </option>
+            ))}
           </select>
         </Field>
         <Field id="nb-owner" label="Owner's name">
@@ -299,7 +303,7 @@ function CreateBusiness({
             className="w-28 uppercase"
           />
         </Field>
-        {form.business_type === "restaurant" && (
+        {presetFor(form.business_type).ordering && (
           <Field id="nb-tz" label="Timezone" hint="Opening hours, reports and invoices follow it.">
             <select id="nb-tz" className={SELECT} value={form.timezone} onChange={set("timezone")}>
               {allZones.map((z) => (

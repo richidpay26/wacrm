@@ -31,15 +31,16 @@ import { PipelineCard } from '@/components/dashboard/pipeline-card'
 import { ReplyQueueCard } from '@/components/dashboard/reply-queue-card'
 import { SetupChecklist } from '@/components/dashboard/setup-checklist'
 import { TeamCard } from '@/components/dashboard/team-card'
+import { presetFor } from '@/lib/platform/presets'
 
 const POLL_MS = 60_000
 const REALTIME_DEBOUNCE_MS = 2_000
 
 export default function DashboardPage() {
-  // Restaurant businesses start on their sales overview, not the CRM home.
+  // Businesses that sell through WhatsApp start on their sales overview.
   const router = useRouter()
   const plan = useAccountPlan()
-  const restaurant = plan?.business_type === 'restaurant'
+  const restaurant = !!plan && presetFor(plan.business_type).ordering
   useEffect(() => {
     if (restaurant) router.replace('/orders/overview')
   }, [restaurant, router])

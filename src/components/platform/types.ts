@@ -1,3 +1,4 @@
+import type { BusinessType } from "@/lib/platform/presets";
 export interface CommissionLine {
   currency: string;
   orders: number;
@@ -12,7 +13,7 @@ export interface Business {
   owner_email: string;
   owner_name: string;
   members: number;
-  business_type: "crm" | "restaurant";
+  business_type: BusinessType;
   commission_bps: number;
   managed: boolean;
   whatsapp: "connected" | "disconnected" | "none";

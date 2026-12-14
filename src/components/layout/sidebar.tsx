@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useEffect } from "react";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/hooks/use-auth";
+import { presetFor, type BusinessPreset } from "@/lib/platform/presets";
 import { useTotalUnread } from "@/hooks/use-total-unread";
 import { useUnreadNotifications } from "@/hooks/use-unread-notifications";
 import { useClosingCount } from "@/hooks/use-closing-count";
@@ -29,6 +30,7 @@ import {
   X,
   Zap,
   UtensilsCrossed,
+  ShoppingBag,
 } from "lucide-react";
 import type { AccountRole } from "@/lib/auth/roles";
 import { useAccountPlan } from "@/hooks/use-account-plan";
@@ -83,6 +85,8 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 
+type NavGroupList = { labelKey: string | null; items: NavItem[] }[];
+
 interface NavItem {
   href: string;
   labelKey: string;
@@ -99,7 +103,7 @@ interface NavItem {
  * talking to customers, moving deals, and reaching many people at once.
  * Dashboard sits above the groups as the home screen.
  */
-const navGroups: { labelKey: string | null; items: NavItem[] }[] = [
+const navGroups: NavGroupList = [
   {
     labelKey: null,
     items: [{ href: "/dashboard", labelKey: "dashboard", icon: LayoutDashboard }],
@@ -130,29 +134,34 @@ const navGroups: { labelKey: string | null; items: NavItem[] }[] = [
   },
 ];
 
+type NavGroup = { labelKey: string | null; items: NavItem[] };
+
 /**
- * Restaurant businesses: ordering first, then talking to customers.
- * The CRM-only screens (pipelines, broadcasts, automations, flows, AI
- * agents) stay reachable by URL but leave the menu.
+ * Businesses that sell through WhatsApp (restaurants, shops,
+ * pharmacies): ordering first, then talking to customers. The CRM-only
+ * screens stay reachable by URL but leave the menu; Flows stays when
+ * the preset ships a starter flow (a pharmacy's prescription photos).
  */
-const restaurantNavGroups: { labelKey: string | null; items: NavItem[] }[] = [
-  {
-    labelKey: null,
-    items: [{ href: "/orders/overview", labelKey: "overview", icon: ChartColumn }],
-  },
-  {
-    labelKey: "groupOrders",
-    items: [{ href: "/orders", labelKey: "orders", icon: UtensilsCrossed }],
-  },
-  {
-    labelKey: "groupTalk",
-    items: [
-      { href: "/inbox", labelKey: "inbox", icon: MessageSquare },
-      { href: "/notifications", labelKey: "notifications", icon: Bell },
-      { href: "/contacts", labelKey: "contacts", icon: Users },
-    ],
-  },
-];
+function orderingNavGroups(preset: BusinessPreset): NavGroup[] {
+  const ordersIcon = preset.vocab === "restaurant" ? UtensilsCrossed : ShoppingBag;
+  const talk: NavItem[] = [
+    { href: "/inbox", labelKey: "inbox", icon: MessageSquare },
+    { href: "/notifications", labelKey: "notifications", icon: Bell },
+    { href: "/contacts", labelKey: "contacts", icon: Users },
+  ];
+  if (preset.starterFlows.length > 0) talk.push({ href: "/flows", labelKey: "flows", icon: Workflow, beta: true });
+  return [
+    { labelKey: null, items: [{ href: "/orders/overview", labelKey: "overview", icon: ChartColumn }] },
+    { labelKey: "groupOrders", items: [{ href: "/orders", labelKey: "orders", icon: ordersIcon }] },
+    { labelKey: "groupTalk", items: talk },
+  ];
+}
+
+/** Full CRM menu; a business that never takes orders loses the Orders row. */
+function crmNavGroups(preset: BusinessPreset): NavGroup[] {
+  if (preset.type !== "appointments") return navGroups;
+  return navGroups.map((g) => ({ ...g, items: g.items.filter((i) => i.href !== "/orders") }));
+}
 
 /** Exact-or-below match, except the restaurant Overview owns its own tab. */
 function navActive(pathname: string, href: string): boolean {
@@ -182,9 +191,10 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
   const unreadNotifications = useUnreadNotifications();
   const closingCount = useClosingCount();
   const plan = useAccountPlan();
-  const restaurant = plan?.business_type === "restaurant";
-  const groups = restaurant ? restaurantNavGroups : navGroups;
-  const homeHref = restaurant ? "/orders/overview" : "/dashboard";
+  const preset = presetFor(plan?.business_type);
+  const orderingFirst = !!plan && preset.ordering;
+  const groups = orderingFirst ? orderingNavGroups(preset) : crmNavGroups(preset);
+  const homeHref = orderingFirst ? "/orders/overview" : "/dashboard";
   const bottomItems = plan?.is_platform_admin
     ? [{ href: "/platform", labelKey: "platform", icon: Building2 }, ...bottomNavItems]
     : bottomNavItems;

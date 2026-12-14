@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { useFormatter, useTranslations } from "next-intl";
+import { useFormatter } from "next-intl";
 import { Loader2 } from "lucide-react";
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -12,9 +12,10 @@ import { PeriodPicker } from "@/components/orders/period-picker";
 import { dayAsDate, useReport, type PeriodKey } from "@/components/orders/report";
 import { compare } from "@/lib/dashboard/overview";
 import { formatMinor } from "@/lib/payments/format";
+import { useOrdersT } from "@/hooks/use-orders-t";
 
 export default function OrdersOverviewPage() {
-  const t = useTranslations("Orders.overview");
+  const t = useOrdersT("overview");
   const format = useFormatter();
   const [period, setPeriod] = useState<PeriodKey>("today");
   const { report, error, loading } = useReport(period);

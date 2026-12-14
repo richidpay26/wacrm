@@ -16,6 +16,7 @@ import {
   HelpCircle,
   UserPlus,
   FileText,
+  CalendarClock,
 } from "lucide-react";
 
 import { useTranslations } from "next-intl";
@@ -71,7 +72,7 @@ interface TemplateSummary {
   slug: string;
   name: string;
   description: string;
-  icon: "MessageSquare" | "HelpCircle" | "UserPlus";
+  icon: "MessageSquare" | "HelpCircle" | "UserPlus" | "CalendarClock" | "FileText";
   trigger_type: string;
   node_count: number;
 }
@@ -80,6 +81,8 @@ const TEMPLATE_ICONS = {
   MessageSquare,
   HelpCircle,
   UserPlus,
+  CalendarClock,
+  FileText,
 } as const;
 
 export default function FlowsPage() {

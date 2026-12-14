@@ -16,6 +16,7 @@
  * and totals are always recomputed from the database, never taken from
  * the message.
  */
+import { loadOrderingVocab, restartWord, type OrderingVocab } from './vocab'
 import { supabaseAdmin } from '@/lib/automations/admin-client'
 import {
   engineSendInteractiveButtons,
@@ -154,6 +155,8 @@ export interface SharedLocation {
 interface Ctx {
   db: Db
   settings: OrderingSettings
+  /** The preset's words: menu and kitchen, or products and our team. */
+  vocab: OrderingVocab
   accountId: string
   userId: string
   contactId: string
@@ -174,7 +177,8 @@ export async function dispatchInboundToOrdering(input: OrderingDispatchInput): P
     const db = supabaseAdmin()
     const settings = await loadOrderingSettings(db, input.accountId)
     if (!settings?.is_enabled) return { consumed: false }
-    const ctx: Ctx = { db, settings, ...input }
+    const vocab = await loadOrderingVocab(db, input.accountId)
+    const ctx: Ctx = { db, settings, vocab, ...input }
 
     if (input.location) {
       const loc = input.location
@@ -463,9 +467,9 @@ async function sendWelcome(ctx: Ctx): Promise<void> {
   const name = ctx.settings.business_name.trim()
   const body =
     ctx.settings.welcome_text.trim() ||
-    (name ? `Welcome to ${name}! 🍔 What would you like to do?` : 'Welcome! 🍔 What would you like to do?')
+    (name ? `Welcome to ${name}! ${ctx.vocab.emoji} What would you like to do?` : `Welcome! ${ctx.vocab.emoji} What would you like to do?`)
   await buttons(ctx, body, [
-    ['menu', '🍔 View menu'],
+    ['menu', ctx.vocab.viewButton],
     ['track', '📦 Track my order'],
     ['team', '💬 Talk to our team'],
   ])
@@ -482,12 +486,12 @@ async function sendCategories(ctx: Ctx): Promise<void> {
     .limit(INTERACTIVE_LIMITS.maxListRowsTotal)
   const cats = (data ?? []) as { id: string; name: string; description: string }[]
   if (!cats.length) {
-    await say(ctx, "Our menu isn't ready yet. Someone from our team will help you here shortly.")
+    await say(ctx, ctx.vocab.catalogNotReady)
     return
   }
   const cart = await findCart(ctx)
   const footer = cart ? await cartFooter(ctx, cart) : undefined
-  await list(ctx, 'Our menu. Choose a category.', 'Open menu', cats.map((c) => ({
+  await list(ctx, ctx.vocab.catalogIntro, ctx.vocab.catalogButton, cats.map((c) => ({
     id: `cat:${c.id}`,
     title: c.name,
     description: c.description || undefined,
@@ -526,7 +530,7 @@ async function sendCategoryItems(ctx: Ctx, categoryId: string): Promise<void> {
       description: clip(i.description ? `${price}. ${i.description}` : price, INTERACTIVE_LIMITS.listRowDescriptionMaxLength),
     }
   })
-  rows.push({ id: 'menu', title: '⬅ Back to menu', description: 'See all categories' })
+  rows.push({ id: 'menu', title: ctx.vocab.backRow, description: 'See all categories' })
   const cart = await findCart(ctx)
   await list(ctx, `${cat.name}. Tap one to see it and choose how many.`, cat.name, rows, cart ? await cartFooter(ctx, cart) : undefined)
 }
@@ -663,7 +667,7 @@ async function sendCartSummary(ctx: Ctx, cart: OrderRow, lead?: string): Promise
 }
 
 async function sendEmptyCart(ctx: Ctx): Promise<void> {
-  await buttons(ctx, 'Your cart is empty.', [['menu', '🍔 View menu']])
+  await buttons(ctx, 'Your cart is empty.', [['menu', ctx.vocab.viewButton]])
 }
 
 async function clearCart(ctx: Ctx): Promise<void> {
@@ -747,7 +751,7 @@ async function offerUpsell(ctx: Ctx, cart: OrderRow, item?: MenuItemRow | null):
   const lines = await loadLines(ctx, cart.id)
   const got = lines.map((l) => `${l.quantity} x ${l.name}`).join(', ')
   const pitch = ctx.settings.upsell_text.trim() || `Add ${it.name} for ${price}?`
-  await buttons(ctx, `Got it: ${got}.\n\n${pitch}\n\nYou can also type a request for the kitchen, like "no onions".`, [
+  await buttons(ctx, `Got it: ${got}.\n\n${pitch}\n\n${ctx.vocab.requestHint}`, [
     ['up:yes', 'Yes, add it'],
     ['up:no', 'No thanks'],
   ])
@@ -769,10 +773,10 @@ async function answerUpsell(ctx: Ctx, yes: boolean, note: string): Promise<void>
         ? item.name
         : await putLine(ctx, cart.id, item, item.options?.choices[0] ?? null, 1)
       cart = await recalc(ctx, cart)
-      await say(ctx, `Done ✅ ${name} added.${note ? `\nNote for the kitchen: ${note}` : ''}`)
+      await say(ctx, `Done ✅ ${name} added.${note ? `\n${ctx.vocab.noteLabel}: ${note}` : ''}`)
     }
   } else if (note) {
-    await say(ctx, `No problem. Note for the kitchen: ${note}`)
+    await say(ctx, `No problem. ${ctx.vocab.noteLabel}: ${note}`)
   }
   await updateCart(ctx, cart.id, { chat_step: 'browsing', upsell_offered: true })
   return advanceCheckout(ctx, { ...cart, upsell_offered: true })
@@ -909,7 +913,7 @@ async function finalize(ctx: Ctx, cart: OrderRow, lines: LineRow[]): Promise<voi
       if (error) throw error
       await say(
         ctx,
-        `*Order ${ref}*\n${summary}\n\n${whereText(fresh)}\n\n💳 Pay securely here (card or mobile money):\n${link.url}\n\nYour order goes to the kitchen as soon as the payment is through.`,
+        `*Order ${ref}*\n${summary}\n\n${whereText(fresh)}\n\n💳 Pay securely here (card or mobile money):\n${link.url}\n\nYour order goes to ${ctx.vocab.team} as soon as the payment is through.`,
       )
       return
     }
@@ -933,7 +937,7 @@ async function finalize(ctx: Ctx, cart: OrderRow, lines: LineRow[]): Promise<voi
   const how = fresh.fulfilment === 'delivery' ? '💵 Pay cash on delivery.' : '💵 Pay when you pick it up.'
   await say(
     ctx,
-    `✅ *Order ${ref} confirmed*\n${summary}\n\n${whereText(fresh)}\n${how}\n\nWe've sent it to the kitchen and will message you when it's on the way.`,
+    `✅ *Order ${ref} confirmed*\n${summary}\n\n${whereText(fresh)}\n${how}\n\nWe've sent it to ${ctx.vocab.team} and will message you when it's ${fresh.fulfilment === 'delivery' ? 'on the way' : 'ready'}.`,
   )
 }
 
@@ -979,10 +983,13 @@ async function sendTracking(ctx: Ctx): Promise<void> {
     .limit(1)
     .maybeSingle()
   if (!data) {
-    await buttons(ctx, "You don't have any orders yet.", [['menu', '🍔 View menu']])
+    await buttons(ctx, "You don't have any orders yet.", [['menu', ctx.vocab.viewButton]])
     return
   }
-  await say(ctx, trackingText(data as Parameters<typeof trackingText>[0]))
+  await say(
+    ctx,
+    trackingText(data as Parameters<typeof trackingText>[0], Date.now(), ctx.vocab, restartWord(ctx.vocab, ctx.settings.trigger_keywords)),
+  )
 }
 
 async function handOffToTeam(ctx: Ctx): Promise<void> {
@@ -1011,8 +1018,8 @@ async function readUpsellAnswer(ctx: Ctx, text: string): Promise<{ answer: boole
     const result = await generateReply({
       config,
       systemPrompt:
-        'A restaurant customer was offered an add-on to their order and replied. ' +
-        'Reply with JSON only: {"answer": true|false|null, "note": "<any request for the kitchen, else empty>"}. ' +
+        `${ctx.vocab.aiContext} ` +
+        `Reply with JSON only: {"answer": true|false|null, "note": "<any request for ${ctx.vocab.team}, else empty>"}. ` +
         'answer is true if they accept the add-on, false if they decline, null if unclear.',
       messages: [{ role: 'user', content: text.slice(0, 500) }],
     })

@@ -11,6 +11,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { engineSendInteractiveButtons, engineSendText } from '@/lib/flows/meta-send'
 import { resolveConversationByPhone } from '@/lib/whatsapp/resolve-conversation'
 import { INTERACTIVE_LIMITS } from '@/lib/whatsapp/meta-api'
+import { loadOrderingVocab } from './vocab'
 import {
   clip,
   customerUpdateText,
@@ -150,6 +151,7 @@ export async function applyKitchenAction(
   if (!order.conversation_id) {
     warnings.push('The order moved, but it has no chat to message.')
   } else {
+    const vocab = await loadOrderingVocab(db, a.accountId)
     const text = customerUpdateText(
       to,
       {
@@ -158,6 +160,7 @@ export async function applyKitchenAction(
         ready_minutes: (patch.ready_minutes as number | undefined) ?? order.ready_minutes,
       },
       { businessName, riderName: rider?.name, riderPhone: rider?.phone },
+      vocab,
     )
     const target = {
       accountId: a.accountId,
@@ -168,7 +171,7 @@ export async function applyKitchenAction(
     try {
       if (text) await engineSendText({ ...target, text })
       const url = (s?.review_url as string | undefined)?.trim()
-      if (to === 'completed' && url) await engineSendText({ ...target, text: reviewRequestText(url) })
+      if (to === 'completed' && url) await engineSendText({ ...target, text: reviewRequestText(url, vocab) })
     } catch (err) {
       console.warn('[ordering] customer update not sent:', err instanceof Error ? err.message : err)
       warnings.push("The order moved, but the customer wasn't messaged. Their 24-hour reply window may have closed.")

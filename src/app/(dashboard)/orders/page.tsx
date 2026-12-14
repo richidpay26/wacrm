@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
-import { useTranslations } from "next-intl";
 import {
   Bell,
   BellOff,
@@ -28,6 +27,7 @@ import { Button } from "@/components/ui/button";
 import { formatMinor } from "@/lib/payments/format";
 import { cn } from "@/lib/utils";
 import type { KitchenAction, OrderStatus } from "@/lib/ordering/logic";
+import { useOrdersT } from "@/hooks/use-orders-t";
 
 interface BoardOrder {
   id: string;
@@ -94,7 +94,7 @@ function beep() {
 }
 
 export default function OrdersBoardPage() {
-  const t = useTranslations("Orders.board");
+  const t = useOrdersT("board");
   const { accountId } = useAuth();
   const canAct = useCan("send-messages");
   const [orders, setOrders] = useState<BoardOrder[] | null>(null);
@@ -371,7 +371,7 @@ export default function OrdersBoardPage() {
   );
 }
 
-type T = ReturnType<typeof useTranslations>;
+type T = ReturnType<typeof useOrdersT>;
 
 function Column({
   title,

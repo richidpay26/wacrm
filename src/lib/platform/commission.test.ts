@@ -99,7 +99,7 @@ describe('parseNewBusiness', () => {
   it('explains what is wrong', () => {
     expect(parseNewBusiness({ ...good, owner_email: 'nope' })).toMatch(/email/)
     expect(parseNewBusiness({ ...good, commission_percent: '75' })).toMatch(/Commission/)
-    expect(parseNewBusiness({ ...good, business_type: 'shop' })).toMatch(/kind/)
+    expect(parseNewBusiness({ ...good, business_type: 'casino' })).toMatch(/kind/)
     expect(parseNewBusiness({ ...good, timezone: 'Mars/Base' })).toMatch(/timezone/)
     expect(parseNewBusiness({ ...good, currency: 'CEDIS' })).toMatch(/Currency/)
     expect(parseNewBusiness(null)).toMatch(/business name/)

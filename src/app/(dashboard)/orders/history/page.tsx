@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { useFormatter, useTranslations } from "next-intl";
+import { useFormatter } from "next-intl";
 import { ChevronLeft, ChevronRight, Loader2, MapPin, MessageSquare, Phone, Search } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -11,6 +11,7 @@ import { Label } from "@/components/ui/label";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { formatMinor } from "@/lib/payments/format";
 import { cn } from "@/lib/utils";
+import { useOrdersT } from "@/hooks/use-orders-t";
 
 interface HistoryOrder {
   id: string;
@@ -54,8 +55,8 @@ function displayPhone(p: string): string {
 }
 
 export default function OrderHistoryPage() {
-  const t = useTranslations("Orders.history");
-  const ts = useTranslations("Orders.status");
+  const t = useOrdersT("history");
+  const ts = useOrdersT("status");
   const format = useFormatter();
   const [q, setQ] = useState("");
   const [query, setQuery] = useState("");

@@ -1,7 +1,7 @@
 /**
  * Starter flow templates.
  *
- * Three pre-canned flows users can clone with one click instead of
+ * Pre-canned flows users can clone with one click instead of
  * building from scratch. Each template is a plain JS object describing
  * the same shape `/api/flows` PUT accepts — name, trigger config,
  * entry_node_id, fallback_policy, nodes[] — keyed by a stable
@@ -61,7 +61,7 @@ export interface FlowTemplate {
   name: string;
   description: string;
   /** Used by the gallery to surface a relevant icon. lucide-react name. */
-  icon: "MessageSquare" | "HelpCircle" | "UserPlus";
+  icon: "MessageSquare" | "HelpCircle" | "UserPlus" | "CalendarClock" | "FileText";
   trigger_type: "keyword" | "first_inbound_message" | "manual";
   trigger_config: KeywordTriggerConfig | Record<string, unknown>;
   entry_node_id: string;
@@ -298,6 +298,98 @@ const LEAD_CAPTURE: FlowTemplate = {
 };
 
 // ============================================================
+// Appointment request (preset: appointments)
+// ============================================================
+
+const APPOINTMENT_REQUEST: FlowTemplate = {
+  slug: "appointment_request",
+  name: t("appointment_request.name"),
+  description: t("appointment_request.description"),
+  icon: "CalendarClock",
+  trigger_type: "keyword",
+  trigger_config: {
+    keywords: keywords("appointment_request.keywords"),
+    match_type: "contains",
+  } as KeywordTriggerConfig,
+  entry_node_id: "start",
+  nodes: [
+    { node_key: "start", node_type: "start", config: { next_node_key: "intro" } },
+    {
+      node_key: "intro",
+      node_type: "send_message",
+      config: { text: t("appointment_request.intro"), next_node_key: "ask_name" } as SendMessageNodeConfig,
+    },
+    {
+      node_key: "ask_name",
+      node_type: "collect_input",
+      config: { prompt_text: t("appointment_request.askName"), var_key: "name", next_node_key: "ask_service" } as CollectInputNodeConfig,
+    },
+    {
+      node_key: "ask_service",
+      node_type: "collect_input",
+      config: {
+        prompt_text: t("appointment_request.askService", { name: "{{vars.name}}" }),
+        var_key: "service",
+        next_node_key: "ask_time",
+      } as CollectInputNodeConfig,
+    },
+    {
+      node_key: "ask_time",
+      node_type: "collect_input",
+      config: { prompt_text: t("appointment_request.askTime"), var_key: "time", next_node_key: "confirm" } as CollectInputNodeConfig,
+    },
+    {
+      node_key: "confirm",
+      node_type: "send_message",
+      config: { text: t("appointment_request.confirm"), next_node_key: "handoff" } as SendMessageNodeConfig,
+    },
+    {
+      node_key: "handoff",
+      node_type: "handoff",
+      config: {
+        note: t("appointment_request.handoffNote", {
+          name: "{{vars.name}}",
+          service: "{{vars.service}}",
+          time: "{{vars.time}}",
+        }),
+      } as HandoffNodeConfig,
+    },
+  ],
+};
+
+// ============================================================
+// Prescription photo (preset: pharmacy). No sale happens here:
+// WhatsApp does not allow selling medicines, so the bot only asks
+// for the photo and hands the chat to the pharmacist.
+// ============================================================
+
+const PRESCRIPTION_PHOTO: FlowTemplate = {
+  slug: "prescription_photo",
+  name: t("prescription_photo.name"),
+  description: t("prescription_photo.description"),
+  icon: "FileText",
+  trigger_type: "keyword",
+  trigger_config: {
+    keywords: keywords("prescription_photo.keywords"),
+    match_type: "contains",
+  } as KeywordTriggerConfig,
+  entry_node_id: "start",
+  nodes: [
+    { node_key: "start", node_type: "start", config: { next_node_key: "ask_photo" } },
+    {
+      node_key: "ask_photo",
+      node_type: "send_message",
+      config: { text: t("prescription_photo.askPhoto"), next_node_key: "handoff" } as SendMessageNodeConfig,
+    },
+    {
+      node_key: "handoff",
+      node_type: "handoff",
+      config: { note: t("prescription_photo.handoffNote") } as HandoffNodeConfig,
+    },
+  ],
+};
+
+// ============================================================
 // Registry
 // ============================================================
 
@@ -305,6 +397,8 @@ const TEMPLATES: Record<string, FlowTemplate> = {
   welcome_menu: WELCOME_MENU,
   faq_bot: FAQ_BOT,
   lead_capture: LEAD_CAPTURE,
+  appointment_request: APPOINTMENT_REQUEST,
+  prescription_photo: PRESCRIPTION_PHOTO,
 };
 
 export function getFlowTemplate(slug: string): FlowTemplate | null {

@@ -2,8 +2,11 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { isValidTimeZone } from '@/lib/ordering/hours'
 import { percentToBps } from './commission'
 import { siteUrl } from './billing'
+import { isBusinessType, presetFor, type BusinessType } from './presets'
+import { getFlowTemplate } from '@/lib/flows/templates'
+import { cloneFlowTemplate } from '@/lib/flows/clone-template'
 
-export type BusinessType = 'crm' | 'restaurant'
+export type { BusinessType }
 
 export interface NewBusinessInput {
   business_name: string
@@ -24,7 +27,7 @@ export function parseNewBusiness(body: unknown): NewBusinessInput | string {
   const business_name = str(b.business_name)
   const owner_name = str(b.owner_name)
   const owner_email = str(b.owner_email).toLowerCase()
-  const business_type = b.business_type === 'crm' ? 'crm' : b.business_type === 'restaurant' ? 'restaurant' : null
+  const business_type = isBusinessType(b.business_type) ? b.business_type : null
   const commission_bps = percentToBps(b.commission_percent ?? '0')
   const currency = str(b.currency).toUpperCase() || 'USD'
   const timezone = str(b.timezone) || 'UTC'
@@ -61,7 +64,8 @@ export class BusinessExists extends Error {}
 /**
  * Create the owner's login (their account is created with it by the
  * handle_new_user trigger), name the account, attach the plan, and
- * prefill ordering settings for restaurants. Rolls back on failure.
+ * prefill ordering settings when the preset sells through WhatsApp,
+ * and add the preset's starter flows as drafts. Rolls back on failure.
  */
 export async function createBusiness(
   db: SupabaseClient,
@@ -98,15 +102,23 @@ export async function createBusiness(
       created_by: createdBy,
     })
     if (planErr) throw planErr
-    if (input.business_type === 'restaurant') {
+    const preset = presetFor(input.business_type)
+    if (preset.ordering) {
       const { error: oErr } = await db.from('ordering_settings').insert({
         account_id: accountId,
         business_name: input.business_name,
         currency: input.currency,
         timezone: input.timezone,
+        trigger_keywords: preset.triggerKeywords,
         is_enabled: false,
       })
       if (oErr) throw oErr
+    }
+    for (const slug of preset.starterFlows) {
+      const template = getFlowTemplate(slug)
+      if (!template) continue
+      const res = await cloneFlowTemplate(db, { userId, accountId, template })
+      if ('error' in res) throw new Error(`starter flow ${slug}: ${res.error}`)
     }
     return { accountId, link: await setupLink(db, input.owner_email) }
   } catch (err) {

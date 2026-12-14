@@ -2,9 +2,12 @@
 
 import { useEffect, useState } from "react";
 import { useAuth } from "@/hooks/use-auth";
+import type { BusinessType, OrderingVocabKey } from "@/lib/platform/presets";
 
 export interface AccountPlan {
-  business_type: "crm" | "restaurant";
+  business_type: BusinessType;
+  /** Words on the order screens; missing in older cached answers (restaurant). */
+  ordering_vocab?: OrderingVocabKey;
   is_platform_admin: boolean;
 }
 
@@ -21,7 +24,7 @@ function cached(accountId: string | null | undefined): AccountPlan | null {
 }
 
 /**
- * The account's plan (restaurant or full CRM) and whether the user runs
+ * The account's plan (its business preset) and whether the user runs
  * the platform. Remembered per tab so the menu does not flicker on each
  * navigation; null until the first answer.
  */

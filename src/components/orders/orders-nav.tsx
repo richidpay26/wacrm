@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useTranslations } from "next-intl";
 import { cn } from "@/lib/utils";
+import { useOrdersT } from "@/hooks/use-orders-t";
 
 const TABS = [
   { href: "/orders", key: "board" },
@@ -17,7 +17,7 @@ const TABS = [
 
 /** The Orders area's own tabs: the live board, the business pages and the setup pages. */
 export function OrdersNav() {
-  const t = useTranslations("Orders.nav");
+  const t = useOrdersT("nav");
   const pathname = usePathname();
   return (
     <nav aria-label={t("label")} className="border-b border-border px-6">

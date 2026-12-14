@@ -5,6 +5,7 @@ import { INVOICE_COLUMNS, canPayOnline } from '@/lib/platform/billing'
 import { percentToBps } from '@/lib/platform/commission'
 import { loadBusinesses } from '@/lib/platform/overview'
 import { isUuid } from '@/lib/ordering/validate'
+import { isBusinessType, presetFor } from '@/lib/platform/presets'
 
 const notFound = () => NextResponse.json({ error: 'Not found' }, { status: 404 })
 
@@ -52,10 +53,27 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
 
     const plan: Record<string, unknown> = {}
     if (body.business_type !== undefined) {
-      if (body.business_type !== 'crm' && body.business_type !== 'restaurant') {
+      if (!isBusinessType(body.business_type)) {
         return NextResponse.json({ error: 'Choose the kind of business.' }, { status: 400 })
       }
       plan.business_type = body.business_type
+      // Switching to a preset that sells needs ordering settings; an
+      // existing row (and its trigger words) is left as it is.
+      const preset = presetFor(body.business_type)
+      if (preset.ordering) {
+        const { data: acc } = await db.from('accounts').select('name, default_currency').eq('id', id).maybeSingle()
+        const { error } = await db.from('ordering_settings').upsert(
+          {
+            account_id: id,
+            business_name: String(acc?.name ?? '').slice(0, 60),
+            currency: /^[A-Z]{3}$/.test(String(acc?.default_currency ?? '')) ? acc?.default_currency : 'USD',
+            trigger_keywords: preset.triggerKeywords,
+            is_enabled: false,
+          },
+          { onConflict: 'account_id', ignoreDuplicates: true },
+        )
+        if (error) throw error
+      }
     }
     if (body.commission_percent !== undefined) {
       const bps = percentToBps(body.commission_percent)

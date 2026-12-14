@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { useFormatter, useTranslations } from "next-intl";
+import { useFormatter } from "next-intl";
 import { ChevronLeft, ChevronRight, Loader2, MessageSquare, Search } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { formatMinor } from "@/lib/payments/format";
 import { cn } from "@/lib/utils";
+import { useOrdersT } from "@/hooks/use-orders-t";
 
 interface CustomerRow {
   contact_id: string;
@@ -30,7 +31,7 @@ function displayPhone(p: string): string {
 }
 
 export default function OrderCustomersPage() {
-  const t = useTranslations("Orders.customers");
+  const t = useOrdersT("customers");
   const format = useFormatter();
   const [q, setQ] = useState("");
   const [query, setQuery] = useState("");

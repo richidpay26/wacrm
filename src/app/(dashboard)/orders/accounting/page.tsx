@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
-import { useFormatter, useTranslations } from "next-intl";
+import { useFormatter } from "next-intl";
 import { ChevronLeft, ChevronRight, Download, Loader2, Trash2 } from "lucide-react";
 
 import { useCan } from "@/hooks/use-can";
@@ -14,6 +14,7 @@ import { dayAsDate, shiftMonth, useReport } from "@/components/orders/report";
 import { formatMinor } from "@/lib/payments/format";
 import { localDate } from "@/lib/ordering/hours";
 import { cn } from "@/lib/utils";
+import { useOrdersT } from "@/hooks/use-orders-t";
 
 const CATEGORIES = ["ingredients", "packaging", "rider", "staff", "rent", "utilities", "marketing", "other"] as const;
 
@@ -22,7 +23,7 @@ function thisMonth(): string {
 }
 
 export default function OrdersAccountingPage() {
-  const t = useTranslations("Orders.accounting");
+  const t = useOrdersT("accounting");
   const format = useFormatter();
   const canEdit = useCan("edit-settings");
   const [month, setMonth] = useState(thisMonth);
@@ -254,7 +255,7 @@ function ExpenseForm({
   currency: string;
   onAdded: () => void | Promise<void>;
 }) {
-  const t = useTranslations("Orders.accounting");
+  const t = useOrdersT("accounting");
   const [spentOn, setSpentOn] = useState(today.startsWith(month) ? today : `${month}-01`);
   const [category, setCategory] = useState<(typeof CATEGORIES)[number]>("ingredients");
   const [description, setDescription] = useState("");

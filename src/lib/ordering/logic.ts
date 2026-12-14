@@ -2,6 +2,7 @@
  * Pure helpers for WhatsApp ordering: no database, no network. Shared by
  * the chat engine, the kitchen routes and the tests.
  */
+import { orderingVocab, type OrderingVocab } from './vocab'
 import { formatMinor } from '@/lib/payments/format'
 
 export type OrderStatus =
@@ -173,16 +174,17 @@ export function customerUpdateText(
   status: OrderStatus,
   o: { order_number: number | null; fulfilment: Fulfilment | null; ready_minutes?: number | null },
   extra: { businessName?: string | null; riderName?: string | null; riderPhone?: string | null } = {},
+  vocab: OrderingVocab = orderingVocab(),
 ): string | null {
   const ref = orderRef(o.order_number)
   const from = extra.businessName?.trim() ? ` from ${extra.businessName.trim()}` : ''
   switch (status) {
     case 'accepted':
-      return `👨‍🍳 The kitchen has your order ${ref}! It will be ready in about ${o.ready_minutes ?? 25} min.`
+      return vocab.accepted(ref, o.ready_minutes ?? 25)
     case 'ready':
       return o.fulfilment === 'delivery'
-        ? `🍔 Your order ${ref} is ready! A rider will pick it up shortly.`
-        : `🍔 Your order ${ref} is ready for pickup!`
+        ? `${vocab.readyEmoji} Your order ${ref} is ready! A rider will pick it up shortly.`
+        : `${vocab.readyEmoji} Your order ${ref} is ready for pickup!`
     case 'out_for_delivery': {
       const rider = extra.riderName?.trim()
       if (!rider) return `🛵 Your rider is on the way with order ${ref}!`
@@ -191,8 +193,8 @@ export function customerUpdateText(
     }
     case 'completed':
       return o.fulfilment === 'delivery'
-        ? `✅ Order ${ref} has been delivered. Thank you for ordering${from}! Enjoy your meal 😋`
-        : `✅ Thanks for picking up order ${ref}${from}. Enjoy your meal 😋`
+        ? `✅ Order ${ref} has been delivered. Thank you for ordering${from}!${vocab.enjoy}`
+        : `✅ Thanks for picking up order ${ref}${from}.${vocab.enjoy}`
     case 'cancelled':
       return `We're sorry, order ${ref} has been cancelled. Reply here if you have any questions.`
     default:
@@ -200,8 +202,8 @@ export function customerUpdateText(
   }
 }
 
-export function reviewRequestText(reviewUrl: string): string {
-  return `How was your food? We'd love a quick review:\n${reviewUrl}`
+export function reviewRequestText(reviewUrl: string, vocab: OrderingVocab = orderingVocab()): string {
+  return `${vocab.reviewAsk} We'd love a quick review:\n${reviewUrl}`
 }
 
 /** Plain-language status for "Track my order". */
@@ -211,19 +213,19 @@ export function trackingText(o: {
   fulfilment: Fulfilment | null
   ready_minutes: number | null
   accepted_at: string | null
-}, now = Date.now()): string {
+}, now = Date.now(), vocab: OrderingVocab = orderingVocab(), restart = vocab.restartWord): string {
   const ref = orderRef(o.order_number)
   switch (o.status) {
     case 'awaiting_payment':
       return `Order ${ref} is waiting for payment. Use the payment link above to finish it.`
     case 'placed':
-      return `Order ${ref} has been sent to the kitchen. We'll tell you as soon as they start it.`
+      return `Order ${ref} has been sent to ${vocab.team}. We'll tell you as soon as they start it.`
     case 'accepted': {
       if (o.accepted_at && o.ready_minutes) {
         const left = Math.round((new Date(o.accepted_at).getTime() + o.ready_minutes * 60_000 - now) / 60_000)
-        if (left > 0) return `👨‍🍳 Order ${ref} is cooking. Ready in about ${left} min.`
+        if (left > 0) return vocab.preparing(ref, left)
       }
-      return `👨‍🍳 Order ${ref} is cooking and almost ready.`
+      return vocab.preparing(ref, null)
     }
     case 'ready':
       return o.fulfilment === 'delivery'
@@ -232,11 +234,11 @@ export function trackingText(o: {
     case 'out_for_delivery':
       return `🛵 Order ${ref} is on the way to you.`
     case 'completed':
-      return `Order ${ref} was completed. Send "menu" to order again.`
+      return `Order ${ref} was completed. Send "${restart}" to order again.`
     case 'cancelled':
       return `Order ${ref} was cancelled.`
     default:
-      return `You have no open orders. Send "menu" to start one.`
+      return `You have no open orders. Send "${restart}" to start one.`
   }
 }
 

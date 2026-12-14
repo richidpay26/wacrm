@@ -2730,6 +2730,24 @@
       "askEmail": "Thanks {name}! What's your work email?",
       "askCompany": "Almost done, what's your company name?",
       "handoffNote": "New lead, name={name}, email={email}, company={company}."
+    },
+    "appointment_request": {
+      "name": "Appointment request",
+      "description": "Customers type a keyword, share their name, the service and a preferred day and time, then your team confirms the slot.",
+      "keywords": "book,appointment,booking",
+      "intro": "Hi! 👋 Let's get you booked in. I'll ask three quick questions.",
+      "askName": "What's your name?",
+      "askService": "Thanks {name}! Which service would you like?",
+      "askTime": "Which day and time suit you best?",
+      "confirm": "Thank you. Our team will confirm your appointment here shortly.",
+      "handoffNote": "Appointment request, name={name}, service={service}, preferred time={time}. Confirm the slot with the customer."
+    },
+    "prescription_photo": {
+      "name": "Prescription photo",
+      "description": "Customers send a photo of their prescription and a pharmacist replies in the chat. Nothing is sold through the bot.",
+      "keywords": "prescription,refill",
+      "askPhoto": "Please send a clear photo of your prescription. A pharmacist will reply here.",
+      "handoffNote": "Customer is sending a prescription photo. A pharmacist should reply."
     }
   },
   "LibErrors": {
@@ -3296,7 +3314,9 @@
       "choiceNameAria": "Choice {n} name",
       "choiceExtraAria": "Choice {n} extra price in {currency}",
       "removeChoiceAria": "Remove choice {n}",
-      "addChoice": "Add choice"
+      "addChoice": "Add choice",
+      "noMedicinesTitle": "Medicines can't be sold on WhatsApp",
+      "noMedicinesBody": "WhatsApp does not allow selling medicines, prescription or over the counter. List only non-medicine products here. Customers can still send a prescription photo, and your team replies in the inbox."
     },
     "settings": {
       "readOnly": "Only admins can change these settings.",
@@ -3581,5 +3601,44 @@
     "expiredTitle": "WhatsApp replies are paused",
     "expiredBody": "The WhatsApp connection expired. Customer messages still arrive, but replies won't send until you reconnect.",
     "reconnect": "Reconnect WhatsApp"
+  },
+  "OrdersRetail": {
+    "board": {
+      "editMenu": "Products and settings",
+      "offNoticeLink": "Set up your products",
+      "colCooking": "Preparing",
+      "emptyCooking": "Nothing being prepared"
+    },
+    "menu": {
+      "title": "Products",
+      "description": "Customers send a word like \"shop\" on WhatsApp and order from this list. Prices, photos and what's available update the moment you save.",
+      "tabMenu": "Products",
+      "loadError": "Couldn't load your products.",
+      "categoryHint": "Shown as a row in the WhatsApp product list.",
+      "showCategory": "Show in the product list"
+    },
+    "settings": {
+      "enabledHint": "When on, the opening words below show your products instead of going to Flows or the AI agent.",
+      "welcomeHint": "Sent with three buttons: View products, Track my order and Talk to our team. Leave empty to use the default.",
+      "keywords": "Words that open the product list",
+      "keywordsHint": "Separate with commas. The whole message has to match, so \"hi\" opens the product list but \"hi, are you open today?\" goes to your team.",
+      "readyMinutesHint": "Filled in when your team accepts an order. They can change it per order.",
+      "currency": "Product currency",
+      "onlineHint": "Customers get a secure link for card or mobile money. The order reaches your team once it's paid.",
+      "onlineCurrencyMismatch": "Paystack charges in {currency}. Set the product currency to {currency} to use it.",
+      "closedMessagePlaceholder": "Sorry, we're closed right now."
+    },
+    "nav": {
+      "menu": "Products and settings"
+    },
+    "status": {
+      "accepted": "Preparing"
+    },
+    "overview": {
+      "salesSplit": "{food} products, {fees} delivery fees"
+    },
+    "accounting": {
+      "colFood": "Products"
+    }
   }
 }

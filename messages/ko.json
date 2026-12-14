@@ -2730,6 +2730,24 @@
       "askEmail": "감사합니다, {name}님! 업무용 이메일 주소를 알려주세요.",
       "askCompany": "거의 끝났습니다 — 회사 이름이 무엇인가요?",
       "handoffNote": "신규 리드 — 이름={name}, 이메일={email}, 회사={company}."
+    },
+    "appointment_request": {
+      "name": "예약 요청",
+      "description": "고객이 키워드를 입력하고 이름, 원하는 서비스, 희망 날짜와 시간을 알려주면 팀이 예약을 확정합니다.",
+      "keywords": "예약,booking,book",
+      "intro": "안녕하세요! 👋 예약을 도와드릴게요. 간단한 질문 세 가지를 드릴게요.",
+      "askName": "성함이 어떻게 되시나요?",
+      "askService": "감사합니다, {name}님! 어떤 서비스를 원하시나요?",
+      "askTime": "원하시는 날짜와 시간을 알려주세요.",
+      "confirm": "감사합니다. 곧 이 채팅에서 예약을 확정해 드릴게요.",
+      "handoffNote": "예약 요청, 이름={name}, 서비스={service}, 희망 시간={time}. 고객과 예약을 확정하세요."
+    },
+    "prescription_photo": {
+      "name": "처방전 사진",
+      "description": "고객이 처방전 사진을 보내면 약사가 채팅으로 답합니다. 봇은 아무것도 판매하지 않습니다.",
+      "keywords": "처방전,prescription",
+      "askPhoto": "처방전 사진을 선명하게 찍어 보내 주세요. 약사가 이곳에서 답변드립니다.",
+      "handoffNote": "고객이 처방전 사진을 보내고 있습니다. 약사가 답변해야 합니다."
     }
   },
   "LibErrors": {
@@ -3296,7 +3314,9 @@
       "choiceNameAria": "옵션 {n} 이름",
       "choiceExtraAria": "옵션 {n} 추가 금액 ({currency})",
       "removeChoiceAria": "옵션 {n} 삭제",
-      "addChoice": "옵션 추가"
+      "addChoice": "옵션 추가",
+      "noMedicinesTitle": "WhatsApp에서는 의약품을 판매할 수 없습니다",
+      "noMedicinesBody": "WhatsApp은 처방약과 일반의약품 판매를 허용하지 않습니다. 여기에는 의약품이 아닌 상품만 등록하세요. 고객은 처방전 사진을 보낼 수 있고, 팀이 받은편지함에서 답변합니다."
     },
     "settings": {
       "readOnly": "관리자만 이 설정을 바꿀 수 있습니다.",
@@ -3581,5 +3601,44 @@
     "expiredTitle": "WhatsApp 답장이 일시 중지되었습니다",
     "expiredBody": "WhatsApp 연결이 만료되었습니다. 고객 메시지는 계속 수신되지만 다시 연결할 때까지 답장은 전송되지 않습니다.",
     "reconnect": "WhatsApp 다시 연결"
+  },
+  "OrdersRetail": {
+    "board": {
+      "editMenu": "상품 및 설정",
+      "offNoticeLink": "상품 등록하기",
+      "colCooking": "준비 중",
+      "emptyCooking": "준비 중인 주문이 없습니다"
+    },
+    "menu": {
+      "title": "상품",
+      "description": "고객이 WhatsApp에서 \"shop\" 같은 단어를 보내면 이 목록에서 주문합니다. 가격, 사진, 판매 여부는 저장하는 즉시 반영됩니다.",
+      "tabMenu": "상품",
+      "loadError": "상품을 불러오지 못했습니다.",
+      "categoryHint": "WhatsApp 상품 목록에 한 줄로 표시됩니다.",
+      "showCategory": "상품 목록에 표시"
+    },
+    "settings": {
+      "enabledHint": "켜면 아래 시작 단어가 플로우나 AI 에이전트 대신 상품 목록을 보여줍니다.",
+      "welcomeHint": "상품 보기, 주문 조회, 팀과 대화 세 개의 버튼과 함께 전송됩니다. 비워 두면 기본 문구를 사용합니다.",
+      "keywords": "상품 목록을 여는 단어",
+      "keywordsHint": "쉼표로 구분하세요. 메시지 전체가 일치해야 하므로 \"hi\"는 상품 목록을 열지만 \"hi, 오늘 영업하나요?\"는 팀에게 전달됩니다.",
+      "readyMinutesHint": "팀이 주문을 수락할 때 채워집니다. 주문마다 변경할 수 있습니다.",
+      "currency": "상품 통화",
+      "onlineHint": "고객은 카드나 모바일 머니로 결제할 수 있는 보안 링크를 받습니다. 결제가 완료되면 주문이 팀에 전달됩니다.",
+      "onlineCurrencyMismatch": "Paystack은 {currency}로 결제합니다. 사용하려면 상품 통화를 {currency}로 설정하세요.",
+      "closedMessagePlaceholder": "죄송합니다. 지금은 영업시간이 아닙니다."
+    },
+    "nav": {
+      "menu": "상품 및 설정"
+    },
+    "status": {
+      "accepted": "준비 중"
+    },
+    "overview": {
+      "salesSplit": "상품 {food}, 배달비 {fees}"
+    },
+    "accounting": {
+      "colFood": "상품"
+    }
   }
 }
