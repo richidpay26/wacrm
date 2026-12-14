@@ -25,6 +25,7 @@ import { cn } from "@/lib/utils";
 import { useOrdersT } from "@/hooks/use-orders-t";
 import { useAccountPlan } from "@/hooks/use-account-plan";
 import { presetFor } from "@/lib/platform/presets";
+import { looksLikeMedicine } from "@/lib/ordering/medicine";
 
 interface Category {
   id: string;
@@ -44,6 +45,7 @@ interface Item {
   options: { label: string; choices: { name: string; extra_minor: number }[] } | null;
   sort_order: number;
   is_active: boolean;
+  is_medicine: boolean;
 }
 
 interface ChoiceDraft {
@@ -324,6 +326,9 @@ export default function MenuPage() {
                             </div>
                             <div className="min-w-0 flex-1">
                               <p className="font-medium text-foreground">{i.name}</p>
+                              {i.is_medicine && (
+                                <p className="text-xs font-medium text-status-warning">{t("medicineBadge")}</p>
+                              )}
                               {i.description && <p className="truncate text-sm text-muted-foreground">{i.description}</p>}
                               {i.options && (
                                 <p className="truncate text-xs text-muted-foreground">
@@ -336,6 +341,7 @@ export default function MenuPage() {
                               <div className="flex shrink-0 items-center gap-1">
                                 <Switch
                                   checked={i.is_active}
+                                  disabled={i.is_medicine}
                                   onCheckedChange={(v) => toggleItem(i, v)}
                                   aria-label={t("availableAria", { name: i.name })}
                                 />
@@ -381,6 +387,7 @@ export default function MenuPage() {
           value={itemDialog}
           categories={categories}
           currency={currency}
+          medicineSwitch={noMedicines}
           onClose={() => setItemDialog(null)}
           onSaved={load}
         />
@@ -467,12 +474,15 @@ function ItemDialog({
   value,
   categories,
   currency,
+  medicineSwitch,
   onClose,
   onSaved,
 }: {
   value: Partial<Item>;
   categories: Category[];
   currency: string;
+  /** Pharmacies mark medicines, which are never offered in WhatsApp. */
+  medicineSwitch: boolean;
   onClose: () => void;
   onSaved: () => Promise<void>;
 }) {
@@ -483,6 +493,12 @@ function ItemDialog({
   const [price, setPrice] = useState(value.price_minor ? minorToInput(value.price_minor) : "");
   const [imageUrl, setImageUrl] = useState<string | null>(value.image_url ?? null);
   const [active, setActive] = useState(value.is_active ?? true);
+  const [medicine, setMedicine] = useState(value.is_medicine ?? false);
+  const suspect = medicineSwitch && !medicine && looksLikeMedicine(name, description);
+  const markMedicine = (v: boolean) => {
+    setMedicine(v);
+    if (v) setActive(false);
+  };
   const [choiceLabel, setChoiceLabel] = useState(value.options?.label ?? "");
   const nextKey = useRef(0);
   const [choices, setChoices] = useState<ChoiceDraft[]>(() =>
@@ -524,7 +540,7 @@ function ItemDialog({
       const options = filled.length
         ? { label: choiceLabel, choices: filled.map((c) => ({ name: c.name, extra: c.extra || "0" })) }
         : null;
-      const body = { category_id: categoryId, name, description, price, image_url: imageUrl, options, is_active: active };
+      const body = { category_id: categoryId, name, description, price, image_url: imageUrl, options, is_active: active && !medicine, is_medicine: medicine };
       if (value.id) await send(`/api/ordering/items/${value.id}`, "PATCH", body);
       else await send("/api/ordering/items", "POST", body);
       await onSaved();
@@ -665,9 +681,31 @@ function ItemDialog({
               </Button>
             )}
           </fieldset>
+          {medicineSwitch && (
+            <div className="space-y-2">
+              <label className="flex items-center justify-between gap-3 rounded-md border border-border p-3">
+                <span>
+                  <span className="block text-sm">{t("isMedicine")}</span>
+                  <span className="block text-xs text-muted-foreground">{t("isMedicineHint")}</span>
+                </span>
+                <Switch checked={medicine} onCheckedChange={markMedicine} />
+              </label>
+              {suspect && (
+                <div role="note" className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-status-warning/40 bg-status-warning/10 p-3 text-sm">
+                  <span className="text-foreground">{t("looksLikeMedicine")}</span>
+                  <Button type="button" size="sm" variant="outline" onClick={() => markMedicine(true)}>
+                    {t("markAsMedicine")}
+                  </Button>
+                </div>
+              )}
+            </div>
+          )}
           <label className="flex items-center justify-between gap-3 rounded-md border border-border p-3">
-            <span className="text-sm">{t("available")}</span>
-            <Switch checked={active} onCheckedChange={setActive} />
+            <span>
+              <span className="block text-sm">{t("available")}</span>
+              {medicine && <span className="block text-xs text-muted-foreground">{t("medicineNeverOffered")}</span>}
+            </span>
+            <Switch checked={active && !medicine} disabled={medicine} onCheckedChange={setActive} />
           </label>
         </div>
         <DialogFooter>
@@ -933,7 +971,7 @@ function SettingsForm({
             className="h-8 w-full max-w-sm rounded-lg border border-input bg-transparent px-2.5 text-sm"
           >
             <option value="">{t("upsellNone")}</option>
-            {items.map((i) => (
+            {items.filter((i) => !i.is_medicine).map((i) => (
               <option key={i.id} value={i.id}>{i.name} ({formatMinor(i.price_minor, s.currency)})</option>
             ))}
           </select>

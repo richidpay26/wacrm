@@ -48,8 +48,8 @@ export async function PUT(request: Request) {
       }
     }
     if (v.upsell_item_id) {
-      const { data: item } = await db.from('menu_items').select('id').eq('id', v.upsell_item_id).eq('account_id', accountId).maybeSingle()
-      if (!item) return NextResponse.json({ error: 'The suggested add-on is not on your menu.' }, { status: 400 })
+      const { data: item } = await db.from('menu_items').select('id').eq('id', v.upsell_item_id).eq('account_id', accountId).eq('is_medicine', false).maybeSingle()
+      if (!item) return NextResponse.json({ error: 'The suggested add-on must be on your menu and not a medicine.' }, { status: 400 })
     }
     if (v.is_enabled) {
       const { count } = await db.from('menu_items').select('id', { count: 'exact', head: true }).eq('account_id', accountId).eq('is_active', true)

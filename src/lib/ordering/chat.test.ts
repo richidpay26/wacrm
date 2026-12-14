@@ -180,9 +180,9 @@ beforeEach(() => {
     { id: SIDES, account_id: ACCOUNT, name: 'Sides', description: '', is_active: true },
   ]
   tables.menu_items = [
-    { id: BEEF, account_id: ACCOUNT, category_id: BURGERS, name: 'Beef Patty Burger', description: 'Cheese, tomato', price_minor: 900, image_url: '/api/media/flow-media/account-acc-1/beef.png', is_active: true },
-    { id: FRIES, account_id: ACCOUNT, category_id: SIDES, name: 'Fries + drink', description: '', price_minor: 600, image_url: null, is_active: true },
-    { id: WAAKYE, account_id: ACCOUNT, category_id: BURGERS, name: 'Waakye', description: 'Rice and beans', price_minor: 3800, image_url: null, is_active: true, options: PROTEIN },
+    { id: BEEF, account_id: ACCOUNT, category_id: BURGERS, name: 'Beef Patty Burger', description: 'Cheese, tomato', price_minor: 900, image_url: '/api/media/flow-media/account-acc-1/beef.png', is_active: true, is_medicine: false },
+    { id: FRIES, account_id: ACCOUNT, category_id: SIDES, name: 'Fries + drink', description: '', price_minor: 600, image_url: null, is_active: true, is_medicine: false },
+    { id: WAAKYE, account_id: ACCOUNT, category_id: BURGERS, name: 'Waakye', description: 'Rice and beans', price_minor: 3800, image_url: null, is_active: true, is_medicine: false, options: PROTEIN },
   ]
   tables.orders = []
   tables.order_items = []
@@ -476,5 +476,18 @@ describe('WhatsApp ordering conversation', () => {
     expect(await tap('ord:checkout')).toEqual({ consumed: true })
     expect(last().body).toContain('Someone from our team will help')
     expect(tables.conversations[0].status).toBe('pending')
+  })
+})
+
+describe('medicines (WhatsApp does not allow selling them)', () => {
+  it('never lists, shows or adds a product marked as a medicine', async () => {
+    // Even a row that somehow slipped past the database rule stays hidden.
+    tables.menu_items[0].is_medicine = true
+    await text('hi')
+    await tap(`ord:cat:${BURGERS}`)
+    expect(last().ids).toEqual([`ord:item:${WAAKYE}`, 'ord:menu'])
+    await tap(`ord:item:${BEEF}`)
+    expect(last().ids).not.toContain(`ord:qty:1`)
+    expect(tables.order_items).toHaveLength(0)
   })
 })

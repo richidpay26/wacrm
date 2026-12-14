@@ -514,6 +514,7 @@ async function sendCategoryItems(ctx: Ctx, categoryId: string): Promise<void> {
     .eq('category_id', categoryId)
     .eq('account_id', ctx.accountId)
     .eq('is_active', true)
+    .eq('is_medicine', false)
     .order('sort_order')
     .order('created_at')
     .limit(INTERACTIVE_LIMITS.maxListRowsTotal - 1)
@@ -1203,6 +1204,7 @@ async function loadItem(ctx: Ctx, itemId: string): Promise<MenuItemRow | null> {
     .eq('id', itemId)
     .eq('account_id', ctx.accountId)
     .eq('is_active', true)
+    .eq('is_medicine', false)
     .maybeSingle()
   if (!data) return null
   const row = data as Omit<MenuItemRow, 'options'> & { options: unknown }

@@ -2,8 +2,9 @@ import { NextResponse } from 'next/server'
 import { requireRole, toErrorResponse } from '@/lib/auth/account'
 import { supabaseAdmin } from '@/lib/automations/admin-client'
 import { isUuid, parseItem } from '@/lib/ordering/validate'
+import { MEDICINE_NOT_OFFERED } from '@/lib/ordering/medicine'
 
-const ITEM_COLUMNS = 'id, category_id, name, description, price_minor, image_url, options, sort_order, is_active'
+const ITEM_COLUMNS = 'id, category_id, name, description, price_minor, image_url, options, sort_order, is_active, is_medicine'
 
 /** PATCH /api/ordering/items/:id — admin+. */
 export async function PATCH(request: Request, context: { params: Promise<{ id: string }> }) {
@@ -23,6 +24,12 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
         .eq('account_id', accountId)
         .maybeSingle()
       if (!cat) return NextResponse.json({ error: 'Choose a category.' }, { status: 400 })
+    }
+    // A medicine is never offered in WhatsApp (migration 080 enforces it too).
+    if (parsed.value.is_medicine) parsed.value.is_active = false
+    else if (parsed.value.is_active && parsed.value.is_medicine === undefined) {
+      const { data: current } = await db.from('menu_items').select('is_medicine').eq('id', id).eq('account_id', accountId).maybeSingle()
+      if (current?.is_medicine) return NextResponse.json({ error: MEDICINE_NOT_OFFERED }, { status: 400 })
     }
     const { data, error } = await db
       .from('menu_items')

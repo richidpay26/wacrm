@@ -3317,7 +3317,13 @@
       "removeChoiceAria": "Remove choice {n}",
       "addChoice": "Add choice",
       "noMedicinesTitle": "Medicines can't be sold on WhatsApp",
-      "noMedicinesBody": "WhatsApp does not allow selling medicines, prescription or over the counter. List only non-medicine products here. Customers can still send a prescription photo, and your team replies in the inbox."
+      "noMedicinesBody": "WhatsApp does not allow selling medicines, prescription or over the counter. Turn on Medicine for those products: they stay on your list for the team but are never offered in WhatsApp. Customers can still send a prescription photo, and your team replies in the inbox.",
+      "medicineBadge": "Medicine, never offered in WhatsApp",
+      "isMedicine": "Medicine",
+      "isMedicineHint": "Prescription or over the counter. Kept in your list for the team, never offered in WhatsApp.",
+      "looksLikeMedicine": "This looks like a medicine. WhatsApp doesn't allow selling it.",
+      "markAsMedicine": "Mark as medicine",
+      "medicineNeverOffered": "Medicines can't be offered in WhatsApp."
     },
     "settings": {
       "readOnly": "Only admins can change these settings.",

@@ -3317,7 +3317,13 @@
       "removeChoiceAria": "Quitar opción {n}",
       "addChoice": "Añadir opción",
       "noMedicinesTitle": "No se pueden vender medicamentos por WhatsApp",
-      "noMedicinesBody": "WhatsApp no permite vender medicamentos, con o sin receta. Incluye aquí solo productos que no sean medicamentos. Los clientes pueden enviar una foto de su receta y tu equipo responde en la bandeja de entrada."
+      "noMedicinesBody": "WhatsApp no permite vender medicamentos, con o sin receta. Activa Medicamento en esos productos: se quedan en tu lista para el equipo, pero nunca se ofrecen por WhatsApp. Los clientes pueden enviar una foto de su receta y tu equipo responde en la bandeja de entrada.",
+      "medicineBadge": "Medicamento, nunca se ofrece por WhatsApp",
+      "isMedicine": "Medicamento",
+      "isMedicineHint": "Con o sin receta. Se queda en tu lista para el equipo, pero nunca se ofrece por WhatsApp.",
+      "looksLikeMedicine": "Parece un medicamento. WhatsApp no permite venderlo.",
+      "markAsMedicine": "Marcar como medicamento",
+      "medicineNeverOffered": "Los medicamentos no se pueden ofrecer por WhatsApp."
     },
     "settings": {
       "readOnly": "Solo los administradores pueden cambiar estos ajustes.",

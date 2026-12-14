@@ -14,7 +14,7 @@ export async function GET() {
         .order('created_at'),
       supabase
         .from('menu_items')
-        .select('id, category_id, name, description, price_minor, image_url, options, sort_order, is_active')
+        .select('id, category_id, name, description, price_minor, image_url, options, sort_order, is_active, is_medicine')
         .eq('account_id', accountId)
         .order('sort_order')
         .order('created_at'),

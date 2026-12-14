@@ -4,7 +4,7 @@ import { supabaseAdmin } from '@/lib/automations/admin-client'
 import { parseItem } from '@/lib/ordering/validate'
 
 const MAX_ITEMS = 300
-const ITEM_COLUMNS = 'id, category_id, name, description, price_minor, image_url, options, sort_order, is_active'
+const ITEM_COLUMNS = 'id, category_id, name, description, price_minor, image_url, options, sort_order, is_active, is_medicine'
 
 /** POST /api/ordering/items — admin+. */
 export async function POST(request: Request) {
@@ -27,6 +27,8 @@ export async function POST(request: Request) {
       .from('menu_items')
       .select('id', { count: 'exact', head: true })
       .eq('category_id', cat.id)
+    // A medicine is never offered in WhatsApp: it starts switched off.
+    if (parsed.value.is_medicine) parsed.value.is_active = false
     const { data, error } = await db
       .from('menu_items')
       .insert({ account_id: accountId, sort_order: inCat ?? 0, ...parsed.value })

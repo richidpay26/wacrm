@@ -5,6 +5,7 @@
 import { toMinorUnits } from '@/lib/payments/format'
 import { CHOICE_NAME_MAX, MAX_CHOICES, type ItemOptions } from './logic'
 import { isValidTimeZone, parseOpeningHours, type OpeningHours } from './hours'
+import { MEDICINE_NOT_OFFERED } from './medicine'
 
 type Result<T> = { ok: true; value: T } | { ok: false; error: string }
 
@@ -58,6 +59,7 @@ export interface ItemInput {
   options: ItemOptions | null
   sort_order: number
   is_active: boolean
+  is_medicine: boolean
 }
 
 /** Choices like "Choose your protein: Chicken, Tilapia +6, Goat +8". null clears them. */
@@ -126,6 +128,9 @@ export function parseItem(body: Record<string, unknown>, partial = false): Resul
   }
   if ('sort_order' in body) out.sort_order = Math.max(0, Math.min(10_000, Math.round(Number(body.sort_order)) || 0))
   if ('is_active' in body) out.is_active = body.is_active !== false
+  if ('is_medicine' in body) out.is_medicine = body.is_medicine === true
+  // A medicine is never offered in WhatsApp (see ./medicine.ts).
+  if (out.is_medicine && out.is_active) return { ok: false, error: MEDICINE_NOT_OFFERED }
   return { ok: true, value: out }
 }
 
