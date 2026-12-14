@@ -111,6 +111,15 @@ export function startOfLocalDay(ymd: string, tz: string): Date {
   return new Date(t)
 }
 
+/** The UTC instant of local time `minutes` after midnight on `ymd` in `tz` (may exceed 24h). */
+export function localTime(ymd: string, minutes: number, tz: string): Date {
+  const [y, m, d] = ymd.split('-').map(Number)
+  const guess = Date.UTC(y, m - 1, d, 0, minutes)
+  let t = guess - offsetMs(new Date(guess), tz)
+  t = guess - offsetMs(new Date(t), tz)
+  return new Date(t)
+}
+
 function offsetMs(at: Date, tz: string): number {
   const p = localParts(at, tz)
   const asUtc = Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute)

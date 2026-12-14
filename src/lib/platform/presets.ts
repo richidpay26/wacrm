@@ -28,6 +28,8 @@ export interface BusinessPreset {
   starterFlows: string[]
   /** WhatsApp forbids selling medicines; the menu editor says so. */
   noMedicines?: boolean
+  /** Appointment booking in WhatsApp (src/lib/bookings), with its own menu item. */
+  bookings?: boolean
 }
 
 export const PRESETS: Record<BusinessType, BusinessPreset> = {
@@ -71,11 +73,12 @@ export const PRESETS: Record<BusinessType, BusinessPreset> = {
   appointments: {
     type: 'appointments',
     label: 'Appointments',
-    description: 'For clinics, dentists, salons and other bookings: appointment requests in chat, confirmed by your team.',
+    description: 'For clinics, dentists, salons and other bookings: customers pick a service and a free time in WhatsApp, with reminders.',
     ordering: false,
     vocab: 'retail',
     triggerKeywords: ['hi', 'hello', 'book'],
-    starterFlows: ['appointment_request'],
+    starterFlows: [],
+    bookings: true,
   },
 }
 

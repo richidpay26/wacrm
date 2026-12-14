@@ -60,8 +60,20 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
       // Switching to a preset that sells needs ordering settings; an
       // existing row (and its trigger words) is left as it is.
       const preset = presetFor(body.business_type)
+      const { data: acc } = await db.from('accounts').select('name, default_currency').eq('id', id).maybeSingle()
+      if (preset.bookings) {
+        const { error } = await db.from('booking_settings').upsert(
+          {
+            account_id: id,
+            business_name: String(acc?.name ?? '').slice(0, 60),
+            currency: /^[A-Z]{3}$/.test(String(acc?.default_currency ?? '')) ? acc?.default_currency : 'USD',
+            is_enabled: false,
+          },
+          { onConflict: 'account_id', ignoreDuplicates: true },
+        )
+        if (error) throw error
+      }
       if (preset.ordering) {
-        const { data: acc } = await db.from('accounts').select('name, default_currency').eq('id', id).maybeSingle()
         const { error } = await db.from('ordering_settings').upsert(
           {
             account_id: id,

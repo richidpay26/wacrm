@@ -24,6 +24,7 @@ import { readCappedBody } from '@/lib/whatsapp/webhook-body'
 import { resumeAwaitingReply, runAutomationsForTrigger } from '@/lib/automations/engine'
 import { dispatchInboundToFlows } from '@/lib/flows/engine'
 import { dispatchInboundToOrdering } from '@/lib/ordering/chat'
+import { dispatchInboundToBookings } from '@/lib/bookings/chat'
 import { dispatchInboundToAiReply } from '@/lib/ai/auto-reply'
 import { dispatchWebhookEvent } from '@/lib/webhooks/deliver'
 import {
@@ -887,7 +888,19 @@ async function processMessage(
     location: message.type === 'location' && message.location ? message.location : null,
   })
 
-  const flowResult = orderingResult.consumed
+  // Appointment booking next: its own "bk:" taps and its exact opening
+  // words ("book"). Anything else falls through to Flows. Never throws.
+  const bookingResult = orderingResult.consumed
+    ? { consumed: true }
+    : await dispatchInboundToBookings({
+        accountId,
+        userId: configOwnerUserId,
+        contactId: contactRecord.id,
+        conversationId: conversation.id,
+        message: parsedInbound,
+      })
+
+  const flowResult = bookingResult.consumed
     ? { consumed: true }
     : await dispatchInboundToFlows({
         accountId,

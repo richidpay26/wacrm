@@ -22,6 +22,7 @@ describe('business presets', () => {
     expect(PRESETS.pharmacy.noMedicines).toBe(true)
     expect(PRESETS.pharmacy.starterFlows).toContain('prescription_photo')
     expect(PRESETS.appointments.ordering).toBe(false)
+    expect(PRESETS.appointments.bookings).toBe(true)
   })
   it('the create form accepts every preset and rejects others', () => {
     const base = { business_name: 'Corner Shop', owner_name: 'Ama', owner_email: 'a@example.com', commission_percent: '5', currency: 'usd', timezone: 'UTC' }

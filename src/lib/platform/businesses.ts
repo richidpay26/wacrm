@@ -64,7 +64,7 @@ export class BusinessExists extends Error {}
 /**
  * Create the owner's login (their account is created with it by the
  * handle_new_user trigger), name the account, attach the plan, and
- * prefill ordering settings when the preset sells through WhatsApp,
+ * prefill ordering or booking settings for the preset,
  * and add the preset's starter flows as drafts. Rolls back on failure.
  */
 export async function createBusiness(
@@ -113,6 +113,16 @@ export async function createBusiness(
         is_enabled: false,
       })
       if (oErr) throw oErr
+    }
+    if (preset.bookings) {
+      const { error: bErr } = await db.from('booking_settings').insert({
+        account_id: accountId,
+        business_name: input.business_name,
+        currency: input.currency,
+        timezone: input.timezone,
+        is_enabled: false,
+      })
+      if (bErr) throw bErr
     }
     for (const slug of preset.starterFlows) {
       const template = getFlowTemplate(slug)

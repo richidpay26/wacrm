@@ -31,6 +31,7 @@ import {
   Zap,
   UtensilsCrossed,
   ShoppingBag,
+  CalendarClock,
 } from "lucide-react";
 import type { AccountRole } from "@/lib/auth/roles";
 import { useAccountPlan } from "@/hooks/use-account-plan";
@@ -157,10 +158,15 @@ function orderingNavGroups(preset: BusinessPreset): NavGroup[] {
   ];
 }
 
-/** Full CRM menu; a business that never takes orders loses the Orders row. */
+/** Full CRM menu; a booking business gets Bookings where Orders would be. */
 function crmNavGroups(preset: BusinessPreset): NavGroup[] {
-  if (preset.type !== "appointments") return navGroups;
-  return navGroups.map((g) => ({ ...g, items: g.items.filter((i) => i.href !== "/orders") }));
+  if (!preset.bookings) return navGroups;
+  return navGroups.map((g) => ({
+    ...g,
+    items: g.items.map((i) =>
+      i.href === "/orders" ? { href: "/bookings", labelKey: "bookings", icon: CalendarClock } : i,
+    ),
+  }));
 }
 
 /** Exact-or-below match, except the restaurant Overview owns its own tab. */
