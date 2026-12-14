@@ -19,6 +19,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
+import { formatMinor } from "@/lib/payments/format";
 import {
   clockIn,
   longDay,
@@ -38,6 +39,8 @@ const STATUS_STYLE: Record<BookingStatus, string> = {
   completed: "border-border bg-muted text-foreground",
   no_show: "border-destructive/40 bg-destructive/10 text-destructive",
   cancelled: "border-border bg-card text-muted-foreground",
+  awaiting_deposit: "border-primary/40 bg-primary/10 text-primary",
+  expired: "border-border bg-card text-muted-foreground",
 };
 
 type Action = "confirm" | "cancel" | "complete" | "no_show";
@@ -47,6 +50,8 @@ const ACTIONS_FOR: Record<BookingStatus, Action[]> = {
   completed: [],
   no_show: [],
   cancelled: [],
+  awaiting_deposit: ["confirm", "cancel"],
+  expired: [],
 };
 
 export default function BookingsPage() {
@@ -57,6 +62,7 @@ export default function BookingsPage() {
   const [day, setDay] = useState<string | null>(null);
   const [rows, setRows] = useState<Booking[] | null>(null);
   const [enabled, setEnabled] = useState<boolean | null>(null);
+  const [currency, setCurrency] = useState("USD");
   const [services, setServices] = useState<Service[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
@@ -81,7 +87,11 @@ export default function BookingsPage() {
     let alive = true;
     fetch("/api/bookings/settings", { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : null))
-      .then((j) => alive && j && setEnabled(!!j.data.is_enabled))
+      .then((j) => {
+        if (!alive || !j) return;
+        setEnabled(!!j.data.is_enabled);
+        if (typeof j.data.currency === "string") setCurrency(j.data.currency);
+      })
       .catch(() => undefined);
     fetch("/api/bookings/services", { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : null))
@@ -122,8 +132,8 @@ export default function BookingsPage() {
   }
 
   const today = todayIn(tz);
-  const live = rows.filter((b) => b.status !== "cancelled");
-  const cancelled = rows.filter((b) => b.status === "cancelled");
+  const live = rows.filter((b) => b.status !== "cancelled" && b.status !== "expired");
+  const cancelled = rows.filter((b) => b.status === "cancelled" || b.status === "expired");
 
   return (
     <div className="space-y-6 p-6">
@@ -186,7 +196,7 @@ export default function BookingsPage() {
       ) : (
         <ul className="divide-y divide-border rounded-lg border border-border">
           {live.map((b) => (
-            <BookingRow key={b.id} b={b} tz={tz} locale={locale} canAct={canAct} busy={busy} onAct={act} />
+            <BookingRow key={b.id} b={b} tz={tz} locale={locale} currency={currency} canAct={canAct} busy={busy} onAct={act} />
           ))}
         </ul>
       )}
@@ -196,7 +206,7 @@ export default function BookingsPage() {
           <h2 className="text-sm font-semibold text-foreground">{t("cancelledTitle", { count: cancelled.length })}</h2>
           <ul className="divide-y divide-border rounded-lg border border-border opacity-70">
             {cancelled.map((b) => (
-              <BookingRow key={b.id} b={b} tz={tz} locale={locale} canAct={false} busy={null} onAct={act} />
+              <BookingRow key={b.id} b={b} tz={tz} locale={locale} currency={currency} canAct={false} busy={null} onAct={act} />
             ))}
           </ul>
         </section>
@@ -222,6 +232,7 @@ function BookingRow({
   b,
   tz,
   locale,
+  currency,
   canAct,
   busy,
   onAct,
@@ -229,6 +240,7 @@ function BookingRow({
   b: Booking;
   tz: string;
   locale: string;
+  currency: string;
   canAct: boolean;
   busy: string | null;
   onAct: (b: Booking, a: Action) => void;
@@ -251,6 +263,18 @@ function BookingRow({
         <p className="text-sm text-muted-foreground">{details.join(", ")}</p>
         {b.customer_phone && b.customer_name && <p className="text-xs text-muted-foreground">{b.customer_phone}</p>}
         {b.note && <p className="text-sm text-foreground">{b.note}</p>}
+        {b.deposit_minor > 0 && (
+          <p className="text-sm text-foreground">
+            {b.deposit_paid_at
+              ? t("depositPaid", { amount: formatMinor(b.deposit_minor, currency) })
+              : b.status === "awaiting_deposit" && b.hold_expires_at
+                ? t("depositWaiting", {
+                    amount: formatMinor(b.deposit_minor, currency),
+                    time: clockIn(b.hold_expires_at, tz, locale),
+                  })
+                : t("depositUnpaid", { amount: formatMinor(b.deposit_minor, currency) })}
+          </p>
+        )}
         <p className="text-xs text-muted-foreground">
           {b.source === "staff" ? t("addedByTeam") : t("bookedInWhatsApp")}
           {b.status === "cancelled" && b.cancelled_by ? `. ${t(`cancelledBy.${b.cancelled_by}`)}` : ""}
@@ -277,7 +301,7 @@ function BookingRow({
               onClick={() => onAct(b, a)}
             >
               {busy === b.id + a && <Loader2 className="h-4 w-4 animate-spin" />}
-              {t(`action.${a}`)}
+              {t(`action.${b.status === "awaiting_deposit" && a === "confirm" ? "confirmNoDeposit" : a}`)}
             </Button>
           ))}
       </div>

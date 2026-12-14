@@ -21,6 +21,7 @@ import { addContactTagAndDispatch } from '@/lib/contacts/tag-events'
 import { dispatchWebhookEvent } from '@/lib/webhooks/deliver'
 import { formatMinor, verifyTransaction } from './paystack'
 import { onOrderPaymentReceived } from '@/lib/ordering/payment'
+import { onBookingDepositReceived } from '@/lib/bookings/deposit'
 
 /** The tag a contact gets when they pay — usable as an automation trigger (tag added). */
 export const PAID_TAG_NAME = 'Paid'
@@ -191,6 +192,8 @@ async function runPaidFollowUps(db: SupabaseClient, p: PaymentRequestRow): Promi
 
   // A WhatsApp order waiting on this payment goes to the kitchen now.
   await onOrderPaymentReceived(db, p, systemUser)
+  // A booking held for this deposit is confirmed now.
+  await onBookingDepositReceived(db, p, systemUser)
 
   await dispatchWebhookEvent(db, p.account_id, 'payment.received', {
     payment_request_id: p.id,

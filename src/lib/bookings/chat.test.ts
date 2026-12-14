@@ -58,13 +58,11 @@ function fakeDb() {
   return {
     from,
     rpc: async (name: string, a: Record<string, unknown>) => {
+      if (name === 'confirm_booking_deposit') return confirmDeposit(String(a.p_account_id), String(a.p_payment_request_id))
       if (name !== 'book_slot') return { data: null, error: null }
       const start = new Date(String(a.p_starts_at))
       const end = new Date(start.getTime() + Number(a.p_duration) * 60_000)
-      const taken = tables.bookings.filter(
-        (r) => r.account_id === a.p_account_id && ['pending', 'confirmed'].includes(String(r.status)) &&
-          String(r.starts_at) < end.toISOString() && String(r.ends_at) > start.toISOString(),
-      ).length
+      const taken = placesTaken(String(a.p_account_id), start.toISOString(), end.toISOString(), null)
       if (taken >= Number(a.p_capacity)) return { data: null, error: null }
       const s = tables.booking_settings.find((r) => r.account_id === a.p_account_id)!
       s.last_booking_number = Number(s.last_booking_number ?? 0) + 1
@@ -74,10 +72,39 @@ function fakeDb() {
         conversation_id: a.p_conversation_id, service_id: a.p_service_id, service_name: a.p_service_name,
         duration_minutes: a.p_duration, starts_at: start.toISOString(), ends_at: end.toISOString(), status: a.p_status,
         customer_name: a.p_customer_name, customer_phone: a.p_customer_phone, cancelled_by: null, reminder_status: null,
+        deposit_minor: Number(a.p_deposit_minor ?? 0), deposit_paid_at: null, payment_request_id: null,
+        hold_expires_at: a.p_status === 'awaiting_deposit' ? new Date(Date.now() + Number(a.p_hold_minutes ?? 30) * 60_000).toISOString() : null,
       })
       return { data: id, error: null }
     },
   }
+}
+
+/** Mirrors booking_places_taken (migration 081). */
+function placesTaken(accountId: string, start: string, end: string, except: string | null): number {
+  const now = new Date().toISOString()
+  return tables.bookings.filter(
+    (r) => r.account_id === accountId && r.id !== except &&
+      (['pending', 'confirmed'].includes(String(r.status)) || (r.status === 'awaiting_deposit' && String(r.hold_expires_at) > now)) &&
+      String(r.starts_at) < end && String(r.ends_at) > start,
+  ).length
+}
+
+/** Mirrors confirm_booking_deposit (migration 081). */
+function confirmDeposit(accountId: string, requestId: string) {
+  const b = tables.bookings.find((r) => r.account_id === accountId && r.payment_request_id === requestId)
+  if (!b) return { data: [], error: null }
+  const s = tables.booking_settings.find((r) => r.account_id === accountId)!
+  const status = s.auto_confirm ? 'confirmed' : 'pending'
+  b.deposit_paid_at ??= new Date().toISOString()
+  if (['pending', 'confirmed', 'completed'].includes(String(b.status))) return { data: [{ booking_id: b.id, outcome: 'booked', new_status: b.status }], error: null }
+  const room = placesTaken(accountId, String(b.starts_at), String(b.ends_at), String(b.id)) < Number(s.capacity)
+  if (b.status === 'awaiting_deposit' || (b.status === 'expired' && String(b.starts_at) > new Date().toISOString() && room)) {
+    b.status = status
+    b.hold_expires_at = null
+    return { data: [{ booking_id: b.id, outcome: 'booked', new_status: status }], error: null }
+  }
+  return { data: [{ booking_id: b.id, outcome: 'late', new_status: b.status }], error: null }
 }
 
 const db = fakeDb()
@@ -110,7 +137,24 @@ vi.mock('@/lib/automations/meta-send', () => ({
   },
 }))
 
+let linkWorks = true
+vi.mock('@/lib/ordering/payment', () => ({
+  onlinePaymentAvailable: async (_db: unknown, accountId: string, currency: string) =>
+    (tables.payment_configs ?? []).some((c) => c.account_id === accountId && c.is_active && c.currency === currency),
+  createOrderPaymentLink: async (_db: unknown, a: Record<string, unknown>) => {
+    if (!linkWorks) return null
+    const id = newId()
+    const url = `https://checkout.paystack.com/${id.slice(-4)}`
+    tables.payment_requests.push({
+      id, account_id: a.accountId, contact_id: a.contactId, conversation_id: a.conversationId, reference: `wcr_${id.slice(-6)}`,
+      amount_minor: a.amountMinor, currency: a.currency, description: a.description, authorization_url: url, status: 'pending',
+    })
+    return { id, url }
+  },
+}))
+
 const { dispatchInboundToBookings } = await import('./chat')
+const { onBookingDepositReceived, expireDepositHolds } = await import('./deposit')
 const { applyBookingAction, sendDueReminders } = await import('./staff')
 
 const ACC = 'acc-1'
@@ -155,6 +199,9 @@ beforeEach(() => {
     { id: 'conv-2', account_id: ACC, contact_id: 'contact-2', last_inbound_at: new Date(Date.UTC(2026, 11, 10)).toISOString() },
   ]
   tables.whatsapp_config = [{ account_id: ACC, user_id: 'owner' }]
+  tables.payment_requests = []
+  tables.payment_configs = []
+  linkWorks = true
 })
 
 async function bookFirstCheckup(n = 1) {
@@ -271,5 +318,159 @@ describe('team actions and reminders', () => {
     tables.booking_settings[0].reminder_template = 'appointment_reminder'
     expect(await sendDueReminders(db)).toEqual({ sent: 1, skipped: 0, failed: 0 })
     expect(last()).toMatchObject({ kind: 'template', body: 'appointment_reminder:Kofi|Check-up|Mon 14 Dec at 09:00' })
+  })
+})
+
+describe('deposits', () => {
+  const CHECKUP = '11111111-1111-4111-8111-111111111111'
+  const WHITENING = '22222222-2222-4222-8222-222222222222'
+  const withDeposits = (kind: 'percent' | 'fixed', value: number) => {
+    Object.assign(tables.booking_settings[0], {
+      deposit_kind: kind,
+      deposit_percent: kind === 'percent' ? value : 0,
+      deposit_fixed_minor: kind === 'fixed' ? value : 0,
+      deposit_hold_minutes: 30,
+    })
+    tables.payment_configs = [{ account_id: ACC, is_active: true, currency: 'GHS' }]
+  }
+  const payFor = async (bookingIndex = 0) => {
+    const b = tables.bookings[bookingIndex]
+    const req = tables.payment_requests.find((r) => r.id === b.payment_request_id)!
+    req.status = 'paid'
+    await onBookingDepositReceived(db, { id: String(req.id), account_id: ACC, contact_id: String(b.contact_id), conversation_id: String(b.conversation_id) }, 'owner')
+  }
+
+  it('shows the deposit, holds the time and sends a payment link', async () => {
+    withDeposits('percent', 50)
+    await tap(`bk:svc:${CHECKUP}`)
+    await tap('bk:day:2026-12-14')
+    await tap(last().ids[0])
+    expect(last().body).toContain('Deposit to confirm: GH₵75.00, paid online')
+    await tap('bk:ok')
+    expect(tables.bookings[0]).toMatchObject({ status: 'awaiting_deposit', deposit_minor: 7500 })
+    expect(tables.bookings[0].payment_request_id).toBe(tables.payment_requests[0].id)
+    expect(tables.payment_requests[0]).toMatchObject({ amount_minor: 7500, currency: 'GHS' })
+    expect(String(tables.payment_requests[0].description)).toContain('Deposit for Check-up')
+    expect(last().body).toContain('holding this time for you for 30 minutes')
+    expect(last().body).toContain('https://checkout.paystack.com/')
+  })
+
+  it('a held time is not offered to anyone else until the hold runs out', async () => {
+    withDeposits('percent', 50)
+    await bookFirstCheckup(1)
+    await tap(`bk:svc:${CHECKUP}`, 2)
+    await tap('bk:day:2026-12-14', 2)
+    expect(last().ids).toHaveLength(3)
+    vi.setSystemTime(new Date(Date.UTC(2026, 11, 14, 7, 31)))
+    try {
+      await tap('bk:day:2026-12-14', 2)
+      expect(last().ids).toHaveLength(4)
+    } finally {
+      vi.setSystemTime(new Date(Date.UTC(2026, 11, 14, 7)))
+    }
+  })
+
+  it('confirms the booking when the deposit is paid', async () => {
+    withDeposits('fixed', 2000)
+    await bookFirstCheckup()
+    expect(tables.bookings[0]).toMatchObject({ status: 'awaiting_deposit', deposit_minor: 2000 })
+    await payFor()
+    expect(tables.bookings[0]).toMatchObject({ status: 'confirmed', hold_expires_at: null })
+    expect(tables.bookings[0].deposit_paid_at).toBeTruthy()
+    expect(last().body).toContain("Deposit received. You're booked!")
+    expect(last().body).toContain('Reference B1')
+  })
+
+  it('a paid deposit still waits for the team when auto-confirm is off', async () => {
+    withDeposits('fixed', 2000)
+    tables.booking_settings[0].auto_confirm = false
+    await bookFirstCheckup()
+    await payFor()
+    expect(tables.bookings[0].status).toBe('pending')
+    expect(last().body).toContain('will confirm it here shortly')
+  })
+
+  it('paying after the hold ran out and the time was taken tells the team', async () => {
+    withDeposits('fixed', 2000)
+    await bookFirstCheckup(1)
+    tables.bookings[0].status = 'expired'
+    await bookFirstCheckup(2)
+    expect(tables.bookings[1].starts_at).toBe(tables.bookings[0].starts_at)
+    await payFor(0)
+    expect(tables.bookings[0].status).toBe('expired')
+    expect(tables.bookings[0].deposit_paid_at).toBeTruthy()
+    expect(sent.find((m) => m.to === 'conv-1' && m.body.includes('no longer held'))).toBeTruthy()
+    expect(tables.conversations[0].status).toBe('pending')
+  })
+
+  it('paying after the hold ran out rebooks the time when it is still free', async () => {
+    withDeposits('fixed', 2000)
+    await bookFirstCheckup(1)
+    tables.bookings[0].status = 'expired'
+    await payFor(0)
+    expect(tables.bookings[0].status).toBe('confirmed')
+  })
+
+  it('asks no deposit for services without a price under a percent rule', async () => {
+    withDeposits('percent', 50)
+    await tap(`bk:svc:${WHITENING}`)
+    await tap('bk:day:2026-12-14')
+    await tap(last().ids[0])
+    expect(last().body).not.toContain('Deposit')
+    await tap('bk:ok')
+    expect(tables.bookings[0]).toMatchObject({ status: 'confirmed', deposit_minor: 0 })
+  })
+
+  it('asks no deposit when online payments are off', async () => {
+    withDeposits('percent', 50)
+    tables.payment_configs = []
+    await bookFirstCheckup()
+    expect(tables.bookings[0]).toMatchObject({ status: 'confirmed', deposit_minor: 0 })
+  })
+
+  it('keeps the time for the team when the payment link cannot be made', async () => {
+    withDeposits('percent', 50)
+    linkWorks = false
+    await bookFirstCheckup()
+    expect(tables.bookings[0]).toMatchObject({ status: 'pending', hold_expires_at: null })
+    expect(last().body).toContain("Online payment isn't working")
+    expect(tables.conversations[0].status).toBe('pending')
+  })
+
+  it('My bookings offers the payment link again', async () => {
+    withDeposits('percent', 50)
+    await bookFirstCheckup()
+    const id = String(tables.bookings[0].id)
+    await tap('bk:mine')
+    expect(last().ids).toEqual([`bk:pay:${id}`, `bk:cx:${id}`, 'bk:keep'])
+    expect(last().body).toContain('Waiting for your deposit')
+    await tap(`bk:pay:${id}`)
+    expect(last().body).toContain('Pay the deposit of GH₵75.00')
+    expect(last().body).toContain(String(tables.payment_requests[0].authorization_url))
+  })
+
+  it('the sweep re-checks Paystack, then releases unpaid holds and tells the customer', async () => {
+    withDeposits('percent', 50)
+    await bookFirstCheckup(1)
+    await bookFirstCheckup(2)
+    const checked: string[] = []
+    const confirm = async (reference: string) => {
+      checked.push(reference)
+      if (reference === tables.payment_requests[1].reference) await payFor(1)
+    }
+    expect(await expireDepositHolds(db, confirm)).toEqual({ expired: 0, paid: 0 })
+    const later = new Date(Date.UTC(2026, 11, 14, 7, 31))
+    expect(await expireDepositHolds(db, confirm, later)).toEqual({ expired: 1, paid: 1 })
+    expect(checked).toHaveLength(2)
+    expect(tables.bookings.map((b) => b.status)).toEqual(['expired', 'confirmed'])
+    expect(sent.find((m) => m.to === 'conv-1' && m.body.includes('has been released'))).toBeTruthy()
+  })
+
+  it('the team can confirm a held booking without the deposit', async () => {
+    withDeposits('percent', 50)
+    await bookFirstCheckup()
+    const r = await applyBookingAction(db, { accountId: ACC, bookingId: String(tables.bookings[0].id), action: 'confirm', actorUserId: 'agent' })
+    expect(r.status).toBe('confirmed')
+    expect(tables.bookings[0].hold_expires_at).toBeNull()
   })
 })

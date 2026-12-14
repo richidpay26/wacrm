@@ -3670,7 +3670,7 @@
       "today": "Today",
       "count": "{count, plural, =0 {no bookings} one {# booking} other {# bookings}}",
       "empty": "No bookings on this day.",
-      "cancelledTitle": "Cancelled ({count})",
+      "cancelledTitle": "Cancelled or released ({count})",
       "until": "until {time}",
       "noName": "No name given",
       "addedByTeam": "Added by your team",
@@ -3681,13 +3681,16 @@
         "confirmed": "Confirmed",
         "completed": "Done",
         "no_show": "No-show",
-        "cancelled": "Cancelled"
+        "cancelled": "Cancelled",
+        "awaiting_deposit": "Waiting for deposit",
+        "expired": "Hold released"
       },
       "action": {
         "confirm": "Confirm",
         "cancel": "Cancel booking",
         "complete": "Mark done",
-        "no_show": "No-show"
+        "no_show": "No-show",
+        "confirmNoDeposit": "Confirm without deposit"
       },
       "done": {
         "confirm": "Confirmed. The customer has been told.",
@@ -3703,7 +3706,10 @@
         "sent": "Reminder sent",
         "skipped": "No reminder sent",
         "failed": "Reminder failed"
-      }
+      },
+      "depositPaid": "Deposit {amount} paid",
+      "depositWaiting": "Deposit {amount} not paid yet. Time held until {time}",
+      "depositUnpaid": "Deposit {amount} not paid"
     },
     "add": {
       "title": "Add a booking",
@@ -3795,7 +3801,23 @@
       "templateLanguage": "Language",
       "remindersHint": "If the customer messaged you in the last 24 hours, the reminder is a normal message. Otherwise WhatsApp only allows an approved template: create one with three variables (name, service, day and time) and enter its name here. Without one, those reminders are skipped.",
       "save": "Save settings",
-      "saved": "Booking settings saved."
+      "saved": "Booking settings saved.",
+      "depositTitle": "Deposits",
+      "depositNeedsPayments": "To ask for deposits, turn on online payments first.",
+      "depositSetUpPayments": "Set up payments",
+      "depositCurrencyMismatch": "Online payments are set up in {currency}. Choose {currency} as the currency for prices to take deposits.",
+      "depositAsk": "Ask for a deposit",
+      "depositNone": "No deposit",
+      "depositPercent": "A share of the service price",
+      "depositFixed": "The same amount for every service",
+      "depositShare": "Deposit",
+      "percentN": "{n}% of the price",
+      "depositPercentHint": "Services without a price, and free ones, need no deposit.",
+      "depositAmount": "Deposit amount ({currency})",
+      "depositFixedHint": "Free services need no deposit, and the deposit is never more than the service price.",
+      "depositHold": "Hold the time while they pay",
+      "depositHoldHint": "The customer gets a payment link. If they have not paid by then, the time is released for others.",
+      "depositExample": "Example: a {price} service needs a {amount} deposit to be booked."
     }
   }
 }

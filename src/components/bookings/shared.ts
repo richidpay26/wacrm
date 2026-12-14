@@ -8,7 +8,7 @@ export interface Service {
   sort_order: number;
 }
 
-export type BookingStatus = "pending" | "confirmed" | "cancelled" | "completed" | "no_show";
+export type BookingStatus = "pending" | "confirmed" | "cancelled" | "completed" | "no_show" | "awaiting_deposit" | "expired";
 
 export interface Booking {
   id: string;
@@ -27,6 +27,9 @@ export interface Booking {
   source: "whatsapp" | "staff";
   cancelled_by: "customer" | "staff" | null;
   reminder_status: "sent" | "skipped" | "failed" | null;
+  deposit_minor: number;
+  deposit_paid_at: string | null;
+  hold_expires_at: string | null;
 }
 
 export async function send(url: string, method: string, body?: unknown) {

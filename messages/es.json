@@ -3670,7 +3670,7 @@
       "today": "Hoy",
       "count": "{count, plural, =0 {sin reservas} one {# reserva} other {# reservas}}",
       "empty": "No hay reservas este día.",
-      "cancelledTitle": "Canceladas ({count})",
+      "cancelledTitle": "Canceladas o liberadas ({count})",
       "until": "hasta las {time}",
       "noName": "Sin nombre",
       "addedByTeam": "Añadida por tu equipo",
@@ -3681,13 +3681,16 @@
         "confirmed": "Confirmada",
         "completed": "Hecha",
         "no_show": "No se presentó",
-        "cancelled": "Cancelada"
+        "cancelled": "Cancelada",
+        "awaiting_deposit": "Esperando el depósito",
+        "expired": "Reserva liberada"
       },
       "action": {
         "confirm": "Confirmar",
         "cancel": "Cancelar reserva",
         "complete": "Marcar como hecha",
-        "no_show": "No se presentó"
+        "no_show": "No se presentó",
+        "confirmNoDeposit": "Confirmar sin depósito"
       },
       "done": {
         "confirm": "Confirmada. Se ha avisado al cliente.",
@@ -3703,7 +3706,10 @@
         "sent": "Recordatorio enviado",
         "skipped": "Sin recordatorio",
         "failed": "El recordatorio falló"
-      }
+      },
+      "depositPaid": "Depósito de {amount} pagado",
+      "depositWaiting": "Depósito de {amount} sin pagar. Hora reservada hasta las {time}",
+      "depositUnpaid": "Depósito de {amount} sin pagar"
     },
     "add": {
       "title": "Añadir una reserva",
@@ -3795,7 +3801,23 @@
       "templateLanguage": "Idioma",
       "remindersHint": "Si el cliente te escribió en las últimas 24 horas, el recordatorio es un mensaje normal. Si no, WhatsApp solo permite una plantilla aprobada: crea una con tres variables (nombre, servicio, día y hora) y escribe aquí su nombre. Sin ella, esos recordatorios no se envían.",
       "save": "Guardar ajustes",
-      "saved": "Ajustes de reservas guardados."
+      "saved": "Ajustes de reservas guardados.",
+      "depositTitle": "Depósitos",
+      "depositNeedsPayments": "Para pedir depósitos, activa primero los pagos en línea.",
+      "depositSetUpPayments": "Configurar pagos",
+      "depositCurrencyMismatch": "Los pagos en línea están configurados en {currency}. Elige {currency} como moneda de los precios para cobrar depósitos.",
+      "depositAsk": "Pedir un depósito",
+      "depositNone": "Sin depósito",
+      "depositPercent": "Una parte del precio del servicio",
+      "depositFixed": "El mismo importe para todos los servicios",
+      "depositShare": "Depósito",
+      "percentN": "{n}% del precio",
+      "depositPercentHint": "Los servicios sin precio, y los gratuitos, no necesitan depósito.",
+      "depositAmount": "Importe del depósito ({currency})",
+      "depositFixedHint": "Los servicios gratuitos no necesitan depósito, y el depósito nunca supera el precio del servicio.",
+      "depositHold": "Reservar la hora mientras pagan",
+      "depositHoldHint": "El cliente recibe un enlace de pago. Si no ha pagado en ese tiempo, la hora queda libre para otros.",
+      "depositExample": "Ejemplo: un servicio de {price} necesita un depósito de {amount} para reservarse."
     }
   }
 }

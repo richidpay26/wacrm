@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server'
 import { getCurrentAccount, toErrorResponse } from '@/lib/auth/account'
 import { supabaseAdmin } from '@/lib/automations/admin-client'
 import { isUuid } from '@/lib/ordering/validate'
-import { slotRules } from '@/lib/bookings/chat'
+import { isLive, slotRules } from '@/lib/bookings/chat'
 import { addDays, startOfLocalDay } from '@/lib/ordering/hours'
 import { freeSlots, timeLabel, type Busy } from '@/lib/bookings/slots'
 import { DEFAULT_BOOKING_SETTINGS, type BookingSettings } from '@/lib/bookings/validate'
@@ -27,13 +27,13 @@ export async function GET(request: Request) {
     const now = new Date()
     const { data: busy, error } = await db
       .from('bookings')
-      .select('starts_at, ends_at')
+      .select('starts_at, ends_at, status, hold_expires_at')
       .eq('account_id', accountId)
-      .in('status', ['pending', 'confirmed'])
+      .in('status', ['pending', 'confirmed', 'awaiting_deposit'])
       .lt('starts_at', startOfLocalDay(addDays(day, 2), rules.tz).toISOString())
       .gt('ends_at', startOfLocalDay(addDays(day, -1), rules.tz).toISOString())
     if (error) throw error
-    const slots = freeSlots({ ...rules, minNoticeMinutes: 0 }, day, service.duration_minutes, (busy ?? []) as Busy[], now)
+    const slots = freeSlots({ ...rules, minNoticeMinutes: 0 }, day, service.duration_minutes, ((busy ?? []) as (Busy & { status: 'awaiting_deposit'; hold_expires_at: string | null })[]).filter((b) => isLive(b, now.getTime())), now)
     return NextResponse.json({ data: slots.map((d) => timeLabel(d, rules.tz)) })
   } catch (err) {
     return toErrorResponse(err)

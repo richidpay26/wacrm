@@ -18,8 +18,8 @@ export type BookingAction = 'confirm' | 'cancel' | 'complete' | 'no_show'
 export const BOOKING_ACTIONS: BookingAction[] = ['confirm', 'cancel', 'complete', 'no_show']
 
 const FROM: Record<BookingAction, string[]> = {
-  confirm: ['pending'],
-  cancel: ['pending', 'confirmed'],
+  confirm: ['pending', 'awaiting_deposit'],
+  cancel: ['pending', 'confirmed', 'awaiting_deposit'],
   complete: ['pending', 'confirmed', 'no_show'],
   no_show: ['pending', 'confirmed', 'completed'],
 }
@@ -97,7 +97,7 @@ export async function applyBookingAction(
   if (!row) throw new BookingError('Booking not found.', 404)
   if (!FROM[a.action].includes(row.status)) throw new BookingError('This booking has already moved on. Refresh to see it.', 409)
 
-  const patch: Record<string, unknown> = { status: TO[a.action] }
+  const patch: Record<string, unknown> = { status: TO[a.action], hold_expires_at: null }
   if (a.action === 'cancel') patch.cancelled_by = 'staff'
   const { data: moved, error } = await db
     .from('bookings')

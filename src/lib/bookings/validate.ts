@@ -35,7 +35,14 @@ export interface BookingSettings {
   reminder_hours: number
   reminder_template: string
   reminder_language: string
+  deposit_kind: DepositKind
+  deposit_percent: number
+  deposit_fixed_minor: number
+  deposit_hold_minutes: number
 }
+
+export type DepositKind = 'none' | 'percent' | 'fixed'
+export const DEPOSIT_KINDS: DepositKind[] = ['none', 'percent', 'fixed']
 
 export const DEFAULT_BOOKING_SETTINGS: BookingSettings = {
   is_enabled: false,
@@ -53,10 +60,14 @@ export const DEFAULT_BOOKING_SETTINGS: BookingSettings = {
   reminder_hours: 24,
   reminder_template: '',
   reminder_language: 'en',
+  deposit_kind: 'none',
+  deposit_percent: 0,
+  deposit_fixed_minor: 0,
+  deposit_hold_minutes: 30,
 }
 
 export const SETTINGS_COLUMNS =
-  'is_enabled, business_name, welcome_text, trigger_keywords, timezone, opening_hours, slot_step_minutes, capacity, min_notice_minutes, max_days_ahead, auto_confirm, currency, reminder_hours, reminder_template, reminder_language'
+  'is_enabled, business_name, welcome_text, trigger_keywords, timezone, opening_hours, slot_step_minutes, capacity, min_notice_minutes, max_days_ahead, auto_confirm, currency, reminder_hours, reminder_template, reminder_language, deposit_kind, deposit_percent, deposit_fixed_minor, deposit_hold_minutes'
 
 /** Stored value, read defensively: bad or missing hours fall back to weekdays 9 to 5. */
 export function readHours(raw: unknown): OpeningHours {
@@ -114,6 +125,21 @@ export function parseBookingSettings(body: Record<string, unknown>): Result<Book
   const reminder_language = str(body.reminder_language) || 'en'
   if (!/^[a-z]{2,3}(_[A-Z]{2})?$/.test(reminder_language)) return { ok: false, error: 'Template language looks like en or en_US.' }
 
+  const deposit_kind = DEPOSIT_KINDS.find((k) => k === body.deposit_kind) ?? 'none'
+  let deposit_percent = 0
+  let deposit_fixed_minor = 0
+  if (deposit_kind === 'percent') {
+    deposit_percent = int(body.deposit_percent)
+    if (!inRange(deposit_percent, 1, 100)) return { ok: false, error: 'The deposit must be 1 to 100 percent of the price.' }
+  }
+  if (deposit_kind === 'fixed') {
+    const m = toMinorUnits(body.deposit_fixed)
+    if (m === null || m <= 0) return { ok: false, error: 'Enter the deposit amount, like 20 or 20.50.' }
+    deposit_fixed_minor = m
+  }
+  const deposit_hold_minutes = body.deposit_hold_minutes === undefined ? 30 : int(body.deposit_hold_minutes)
+  if (!inRange(deposit_hold_minutes, 10, 1440)) return { ok: false, error: 'Hold a time for 10 to 1440 minutes while the customer pays.' }
+
   return {
     ok: true,
     value: {
@@ -132,6 +158,10 @@ export function parseBookingSettings(body: Record<string, unknown>): Result<Book
       reminder_hours,
       reminder_template,
       reminder_language,
+      deposit_kind,
+      deposit_percent,
+      deposit_fixed_minor,
+      deposit_hold_minutes,
     },
   }
 }

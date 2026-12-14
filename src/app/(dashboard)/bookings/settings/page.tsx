@@ -10,7 +10,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
+import Link from "next/link";
 import { send } from "@/components/bookings/shared";
+import { formatMinor } from "@/lib/payments/format";
 
 const DAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const;
 type Day = (typeof DAYS)[number];
@@ -32,6 +34,15 @@ interface Settings {
   reminder_hours: number;
   reminder_template: string;
   reminder_language: string;
+  deposit_kind: "none" | "percent" | "fixed";
+  deposit_percent: number;
+  deposit_fixed_minor: number;
+  deposit_hold_minutes: number;
+}
+
+interface Payments {
+  active: boolean;
+  currency: string | null;
 }
 
 const SELECT = "h-9 w-full rounded-lg border border-input bg-transparent px-2.5 text-sm";
@@ -39,6 +50,8 @@ const STEPS = [10, 15, 20, 30, 45, 60, 90, 120];
 const NOTICE = [0, 30, 60, 120, 240, 720, 1440, 2880];
 const AHEAD = [7, 14, 21, 30, 60, 90];
 const REMIND = [0, 2, 4, 12, 24, 48];
+const HOLD = [15, 30, 60, 120, 240, 1440];
+const PERCENT = [10, 20, 25, 30, 50, 100];
 const CURRENCIES = ["USD", "GHS", "NGN", "KES", "ZAR", "XOF", "EUR", "GBP", "AED", "CAD"];
 
 function zones(current: string): string[] {
@@ -63,12 +76,17 @@ function toWeek(h: Settings["opening_hours"]): Record<Day, DayHours> {
 export default function BookingSettingsPage() {
   const t = useTranslations("Bookings.settings");
   const [initial, setInitial] = useState<Settings | null>(null);
+  const [payments, setPayments] = useState<Payments>({ active: false, currency: null });
 
   useEffect(() => {
     let alive = true;
     fetch("/api/bookings/settings", { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
-      .then((j: { data: Settings }) => alive && setInitial(j.data))
+      .then((j: { data: Settings; payments?: Payments }) => {
+        if (!alive) return;
+        setInitial(j.data);
+        if (j.payments) setPayments(j.payments);
+      })
       .catch(() => alive && toast.error(t("loadError")));
     return () => {
       alive = false;
@@ -88,12 +106,12 @@ export default function BookingSettingsPage() {
         <h1 className="text-2xl font-semibold text-foreground">{t("title")}</h1>
         <p className="mt-1 max-w-2xl text-sm text-muted-foreground">{t("description")}</p>
       </header>
-      <SettingsForm initial={initial} />
+      <SettingsForm initial={initial} payments={payments} />
     </div>
   );
 }
 
-function SettingsForm({ initial }: { initial: Settings }) {
+function SettingsForm({ initial, payments }: { initial: Settings; payments: Payments }) {
   const t = useTranslations("Bookings.settings");
   const locale = useLocale();
   const canEdit = useCan("edit-settings");
@@ -101,6 +119,7 @@ function SettingsForm({ initial }: { initial: Settings }) {
   const [keywords, setKeywords] = useState(initial.trigger_keywords.join(", "));
   const [week, setWeek] = useState(() => toWeek(initial.opening_hours));
   const [saving, setSaving] = useState(false);
+  const [fixed, setFixed] = useState(initial.deposit_fixed_minor > 0 ? (initial.deposit_fixed_minor / 100).toFixed(2) : "");
   const tzList = useMemo(() => zones(initial.timezone), [initial.timezone]);
   const set = <K extends keyof Settings>(k: K, v: Settings[K]) => setS((p) => ({ ...p, [k]: v }));
   const setDay = (d: Day, patch: Partial<DayHours>) => setWeek((w) => ({ ...w, [d]: { ...w[d], ...patch } }));
@@ -115,11 +134,13 @@ function SettingsForm({ initial }: { initial: Settings }) {
       const json = await send("/api/bookings/settings", "PUT", {
         ...s,
         trigger_keywords: keywords.split(","),
+        deposit_fixed: fixed,
         opening_hours: Object.fromEntries(DAYS.map((d) => [d, week[d].open ? [[week[d].from, week[d].to]] : []])),
       });
       setS(json.data);
       setWeek(toWeek(json.data.opening_hours));
       setKeywords(json.data.trigger_keywords.join(", "));
+      setFixed(json.data.deposit_fixed_minor > 0 ? (json.data.deposit_fixed_minor / 100).toFixed(2) : "");
       toast.success(t("saved"));
     } catch (e) {
       toast.error((e as Error).message);
@@ -231,6 +252,62 @@ function SettingsForm({ initial }: { initial: Settings }) {
             ))}
           </select>
         </div>
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="text-sm font-semibold text-foreground">{t("depositTitle")}</h2>
+        {!payments.active ? (
+          <p role="note" className="rounded-md border border-border bg-muted/40 p-3 text-sm text-muted-foreground">
+            {t("depositNeedsPayments")}{" "}
+            <Link href="/settings?tab=payments" className="font-medium text-primary hover:underline">
+              {t("depositSetUpPayments")}
+            </Link>
+          </p>
+        ) : payments.currency !== s.currency ? (
+          <p role="note" className="rounded-md border border-status-warning/40 bg-status-warning/10 p-3 text-sm">
+            {t("depositCurrencyMismatch", { currency: payments.currency ?? "" })}
+          </p>
+        ) : null}
+        <div className="space-y-1.5">
+          <Label htmlFor="bs-dep">{t("depositAsk")}</Label>
+          <select
+            id="bs-dep"
+            className={SELECT}
+            value={s.deposit_kind}
+            disabled={!payments.active && s.deposit_kind === "none"}
+            onChange={(e) => {
+              const kind = e.target.value as Settings["deposit_kind"];
+              setS((p) => ({ ...p, deposit_kind: kind, deposit_percent: kind === "percent" && !p.deposit_percent ? 50 : p.deposit_percent }));
+            }}
+          >
+            <option value="none">{t("depositNone")}</option>
+            <option value="percent">{t("depositPercent")}</option>
+            <option value="fixed">{t("depositFixed")}</option>
+          </select>
+        </div>
+        {s.deposit_kind === "percent" &&
+          pick("bs-dep-pct", t("depositShare"), s.deposit_percent, PERCENT, (n) => set("deposit_percent", n), (n) => t("percentN", { n }), t("depositPercentHint"))}
+        {s.deposit_kind === "fixed" && (
+          <div className="space-y-1.5">
+            <Label htmlFor="bs-dep-fixed">{t("depositAmount", { currency: s.currency })}</Label>
+            <Input id="bs-dep-fixed" inputMode="decimal" value={fixed} onChange={(e) => setFixed(e.target.value)} placeholder="20.00" className="w-36" />
+            <p className="text-xs text-muted-foreground">{t("depositFixedHint")}</p>
+          </div>
+        )}
+        {s.deposit_kind !== "none" && (
+          <>
+            {pick("bs-hold", t("depositHold"), s.deposit_hold_minutes, HOLD, (n) => set("deposit_hold_minutes", n), minutesLabel, t("depositHoldHint"))}
+            <p className="text-xs text-muted-foreground">
+              {t("depositExample", {
+                amount: formatMinor(
+                  s.deposit_kind === "percent" ? Math.round((10000 * s.deposit_percent) / 100) : Math.min(Math.round(Number(fixed || 0) * 100) || 0, 10000),
+                  s.currency,
+                ),
+                price: formatMinor(10000, s.currency),
+              })}
+            </p>
+          </>
+        )}
       </section>
 
       <section className="space-y-4">

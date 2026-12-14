@@ -9,7 +9,7 @@ import { BookingError, createStaffBooking } from '@/lib/bookings/staff'
 const YMD = /^\d{4}-\d{2}-\d{2}$/
 const HHMM = /^([01]\d|2[0-3]):([0-5]\d)$/
 const COLUMNS =
-  'id, booking_number, contact_id, conversation_id, service_id, service_name, duration_minutes, starts_at, ends_at, status, customer_name, customer_phone, note, source, cancelled_by, reminder_status, created_at'
+  'id, booking_number, contact_id, conversation_id, service_id, service_name, duration_minutes, starts_at, ends_at, status, customer_name, customer_phone, note, source, cancelled_by, reminder_status, deposit_minor, deposit_paid_at, hold_expires_at, created_at'
 
 /** GET /api/bookings?day=YYYY-MM-DD: any member. One local day of the schedule. */
 export async function GET(request: Request) {

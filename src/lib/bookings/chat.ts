@@ -20,6 +20,8 @@ import { clip, matchesKeyword } from '@/lib/ordering/logic'
 import { isValidTimeZone, localDate, startOfLocalDay, addDays } from '@/lib/ordering/hours'
 import { dayLabel, freeDays, freeSlots, isFreeSlot, timeLabel, whenLabel, type Busy, type SlotRules } from './slots'
 import { readHours, type BookingSettings } from './validate'
+import { depositFor } from './deposit'
+import { createOrderPaymentLink, onlinePaymentAvailable } from '@/lib/ordering/payment'
 
 export const BOOKING_PREFIX = 'bk:'
 /** WhatsApp shows at most 10 rows in a list (INTERACTIVE_LIMITS.maxListRowsTotal). */
@@ -64,7 +66,17 @@ export interface BookingRow {
   service_name: string
   starts_at: string
   ends_at: string
-  status: 'pending' | 'confirmed' | 'cancelled' | 'completed' | 'no_show'
+  status: 'pending' | 'confirmed' | 'cancelled' | 'completed' | 'no_show' | 'awaiting_deposit' | 'expired'
+  hold_expires_at: string | null
+  payment_request_id: string | null
+}
+
+const BOOKING_COLUMNS = 'id, booking_number, service_name, starts_at, ends_at, status, hold_expires_at, payment_request_id'
+
+/** Still the customer's: pending, confirmed, or a deposit hold that has not run out. */
+export function isLive(b: Pick<BookingRow, 'status' | 'hold_expires_at'>, now = Date.now()): boolean {
+  if (b.status === 'pending' || b.status === 'confirmed') return true
+  return b.status === 'awaiting_deposit' && !!b.hold_expires_at && Date.parse(b.hold_expires_at) > now
 }
 
 export function slotRules(s: BookingSettings): SlotRules {
@@ -145,6 +157,8 @@ async function handleTap(ctx: Ctx, tap: string): Promise<void> {
       return chooseSlot(ctx, Number(arg))
     case 'ok':
       return confirmBooking(ctx)
+    case 'pay':
+      return resendPayLink(ctx, arg)
     case 'stop':
       await ctx.db.from('booking_chats').delete().eq('account_id', ctx.accountId).eq('contact_id', ctx.contactId)
       return say(ctx, `No problem. Send "${openingWord(ctx.settings)}" any time to start again.`)
@@ -247,19 +261,21 @@ async function saveChat(ctx: Ctx, patch: Partial<ChatRow>): Promise<void> {
   if (error) throw error
 }
 
-/** Pending and confirmed bookings from today to the last bookable day. */
+/** Pending, confirmed and still-held bookings from today to the last bookable day. */
 export async function loadBusy(db: Db, accountId: string, rules: SlotRules, now: Date): Promise<Busy[]> {
   const from = startOfLocalDay(localDate(now, rules.tz), rules.tz)
   const to = startOfLocalDay(addDays(localDate(now, rules.tz), rules.maxDaysAhead + 1), rules.tz)
   const { data, error } = await db
     .from('bookings')
-    .select('starts_at, ends_at')
+    .select('starts_at, ends_at, status, hold_expires_at')
     .eq('account_id', accountId)
-    .in('status', ['pending', 'confirmed'])
+    .in('status', ['pending', 'confirmed', 'awaiting_deposit'])
     .lt('starts_at', to.toISOString())
     .gt('ends_at', from.toISOString())
   if (error) throw error
-  return (data ?? []) as Busy[]
+  return ((data ?? []) as (Busy & Pick<BookingRow, 'status' | 'hold_expires_at'>)[])
+    .filter((b) => isLive(b, now.getTime()))
+    .map((b) => ({ starts_at: b.starts_at, ends_at: b.ends_at }))
 }
 
 async function chooseService(ctx: Ctx, id: string): Promise<void> {
@@ -345,8 +361,10 @@ async function chooseSlot(ctx: Ctx, ms: number): Promise<void> {
   const { name } = await contactDetails(ctx)
   const lines = [service.name, whenLabel(start, ctx.rules.tz), serviceLine(service, ctx.settings.currency)]
   if (name) lines.push(`For ${name}`)
+  const deposit = await depositDue(ctx, service)
+  if (deposit > 0) lines.push(`Deposit to confirm: ${formatMinor(deposit, ctx.settings.currency)}, paid online`)
   await buttons(ctx, `Please check your booking:\n\n${lines.join('\n')}\n\nShall I book it?`, [
-    ['ok', '✅ Book it'],
+    ['ok', deposit > 0 ? '✅ Book and pay' : '✅ Book it'],
     [`svc:${service.id}`, '🕑 Another time'],
     ['stop', '✖️ Cancel'],
   ])
@@ -364,7 +382,8 @@ async function confirmBooking(ctx: Ctx): Promise<void> {
     return showDays(ctx, service, 0)
   }
   const who = await contactDetails(ctx)
-  const status = ctx.settings.auto_confirm ? 'confirmed' : 'pending'
+  const deposit = await depositDue(ctx, service)
+  const status = deposit > 0 ? 'awaiting_deposit' : ctx.settings.auto_confirm ? 'confirmed' : 'pending'
   const { data: id, error } = await ctx.db.rpc('book_slot', {
     p_account_id: ctx.accountId,
     p_contact_id: ctx.contactId,
@@ -379,6 +398,8 @@ async function confirmBooking(ctx: Ctx): Promise<void> {
     p_note: '',
     p_source: 'whatsapp',
     p_capacity: ctx.rules.capacity,
+    p_deposit_minor: deposit,
+    p_hold_minutes: ctx.settings.deposit_hold_minutes ?? 30,
   })
   if (error) throw error
   if (!id) {
@@ -390,6 +411,7 @@ async function confirmBooking(ctx: Ctx): Promise<void> {
   const ref = bookingRef(Number(row?.booking_number ?? 0))
   const when = whenLabel(start, ctx.rules.tz)
   const word = openingWord(ctx.settings)
+  if (status === 'awaiting_deposit') return askForDeposit(ctx, { id: id as string, ref, when, service, deposit })
   await say(
     ctx,
     status === 'confirmed'
@@ -401,15 +423,15 @@ async function confirmBooking(ctx: Ctx): Promise<void> {
 async function upcoming(ctx: Ctx): Promise<BookingRow[]> {
   const { data, error } = await ctx.db
     .from('bookings')
-    .select('id, booking_number, service_name, starts_at, ends_at, status')
+    .select(BOOKING_COLUMNS)
     .eq('account_id', ctx.accountId)
     .eq('contact_id', ctx.contactId)
-    .in('status', ['pending', 'confirmed'])
+    .in('status', ['pending', 'confirmed', 'awaiting_deposit'])
     .gte('starts_at', new Date().toISOString())
     .order('starts_at')
     .limit(ROWS)
   if (error) throw error
-  return (data ?? []) as BookingRow[]
+  return ((data ?? []) as BookingRow[]).filter((b) => isLive(b))
 }
 
 async function sendMine(ctx: Ctx): Promise<void> {
@@ -428,7 +450,7 @@ async function sendMine(ctx: Ctx): Promise<void> {
     rows.map((b) => ({
       id: `view:${b.id}`,
       title: whenLabel(b.starts_at, ctx.rules.tz),
-      description: `${b.service_name}${b.status === 'pending' ? ', waiting for confirmation' : ''}`,
+      description: `${b.service_name}${STATE_NOTE[b.status] ?? ''}`,
     })),
   )
 }
@@ -437,7 +459,7 @@ async function ownBooking(ctx: Ctx, id: string): Promise<BookingRow | null> {
   if (!UUID.test(id)) return null
   const { data } = await ctx.db
     .from('bookings')
-    .select('id, booking_number, service_name, starts_at, ends_at, status')
+    .select(BOOKING_COLUMNS)
     .eq('id', id)
     .eq('account_id', ctx.accountId)
     .eq('contact_id', ctx.contactId)
@@ -447,21 +469,24 @@ async function ownBooking(ctx: Ctx, id: string): Promise<BookingRow | null> {
 
 async function sendBooking(ctx: Ctx, id: string): Promise<void> {
   const b = await ownBooking(ctx, id)
-  if (!b || !['pending', 'confirmed'].includes(b.status)) return sendMine(ctx)
-  const state = b.status === 'pending' ? 'Waiting for confirmation' : 'Confirmed'
+  if (!b || !isLive(b)) return sendMine(ctx)
+  const state =
+    b.status === 'pending' ? 'Waiting for confirmation' : b.status === 'awaiting_deposit' ? 'Waiting for your deposit' : 'Confirmed'
+  const opts: [string, string][] = [
+    [`cx:${b.id}`, '✖️ Cancel booking'],
+    ['keep', '👍 Keep it'],
+  ]
+  if (b.status === 'awaiting_deposit') opts.unshift([`pay:${b.id}`, '💳 Pay deposit'])
   await buttons(
     ctx,
     `${b.service_name}\n${whenLabel(b.starts_at, ctx.rules.tz)}\nReference ${bookingRef(b.booking_number)}\n${state}`,
-    [
-      [`cx:${b.id}`, '✖️ Cancel booking'],
-      ['keep', '👍 Keep it'],
-    ],
+    opts,
   )
 }
 
 async function askCancel(ctx: Ctx, id: string): Promise<void> {
   const b = await ownBooking(ctx, id)
-  if (!b || !['pending', 'confirmed'].includes(b.status)) return sendMine(ctx)
+  if (!b || !isLive(b)) return sendMine(ctx)
   await buttons(ctx, `Cancel ${b.service_name} on ${whenLabel(b.starts_at, ctx.rules.tz)}?`, [
     [`cxy:${b.id}`, 'Yes, cancel it'],
     ['keep', '👍 Keep it'],
@@ -470,19 +495,92 @@ async function askCancel(ctx: Ctx, id: string): Promise<void> {
 
 async function cancelBooking(ctx: Ctx, id: string): Promise<void> {
   const b = await ownBooking(ctx, id)
-  if (!b || !['pending', 'confirmed'].includes(b.status)) return sendMine(ctx)
+  if (!b || !isLive(b)) return sendMine(ctx)
   const { data, error } = await ctx.db
     .from('bookings')
-    .update({ status: 'cancelled', cancelled_by: 'customer' })
+    .update({ status: 'cancelled', cancelled_by: 'customer', hold_expires_at: null })
     .eq('id', b.id)
     .eq('account_id', ctx.accountId)
-    .in('status', ['pending', 'confirmed'])
+    .in('status', ['pending', 'confirmed', 'awaiting_deposit'])
     .select('id')
   if (error) throw error
   if (!data?.length) return sendMine(ctx)
   await say(
     ctx,
     `Your booking ${bookingRef(b.booking_number)} on ${whenLabel(b.starts_at, ctx.rules.tz)} is cancelled. Send "${openingWord(ctx.settings)}" to book another time.`,
+  )
+}
+
+// ------------------------------------------------------------------
+// Deposits
+// ------------------------------------------------------------------
+
+const STATE_NOTE: Partial<Record<BookingRow['status'], string>> = {
+  pending: ', waiting for confirmation',
+  awaiting_deposit: ', waiting for your deposit',
+}
+
+/** The deposit this service needs, or 0 when none is asked or online payment is off. */
+async function depositDue(ctx: Ctx, service: ServiceRow): Promise<number> {
+  const amount = depositFor(ctx.settings, service.price_minor === null ? null : Number(service.price_minor))
+  if (amount <= 0) return 0
+  return (await onlinePaymentAvailable(ctx.db, ctx.accountId, ctx.settings.currency)) ? amount : 0
+}
+
+async function askForDeposit(
+  ctx: Ctx,
+  b: { id: string; ref: string; when: string; service: ServiceRow; deposit: number },
+): Promise<void> {
+  const link = await createOrderPaymentLink(ctx.db, {
+    accountId: ctx.accountId,
+    contactId: ctx.contactId,
+    conversationId: ctx.conversationId,
+    createdBy: ctx.userId,
+    amountMinor: b.deposit,
+    currency: ctx.settings.currency,
+    description: `Deposit for ${b.service.name.slice(0, 60)}, ${b.when} (${b.ref})`,
+    source: 'wacrm-booking',
+  })
+  if (!link) {
+    // Keep the time, and let the team take the deposit another way.
+    await ctx.db
+      .from('bookings')
+      .update({ status: 'pending', hold_expires_at: null })
+      .eq('id', b.id)
+      .eq('status', 'awaiting_deposit')
+    await say(
+      ctx,
+      `📨 We have your request for ${b.service.name} on ${b.when} (reference ${b.ref}). Online payment isn't working right now, so someone from our team will confirm it and the deposit with you here.`,
+    )
+    return markHandoff(ctx)
+  }
+  await ctx.db.from('bookings').update({ payment_request_id: link.id }).eq('id', b.id)
+  const hold = ctx.settings.deposit_hold_minutes ?? 30
+  await say(
+    ctx,
+    `⏳ ${b.service.name}\n${b.when}\nReference ${b.ref}\n\nWe're holding this time for you for ${holdLabel(hold)}. Pay the deposit of ${formatMinor(b.deposit, ctx.settings.currency)} here to confirm it (card or mobile money):\n${link.url}`,
+  )
+}
+
+export function holdLabel(minutes: number): string {
+  if (minutes % 60 === 0) return minutes === 60 ? '1 hour' : `${minutes / 60} hours`
+  return `${minutes} minutes`
+}
+
+async function resendPayLink(ctx: Ctx, id: string): Promise<void> {
+  const b = await ownBooking(ctx, id)
+  if (!b || !isLive(b)) return sendMine(ctx)
+  if (b.status !== 'awaiting_deposit' || !b.payment_request_id) return sendBooking(ctx, b.id)
+  const { data: req } = await ctx.db
+    .from('payment_requests')
+    .select('authorization_url, status, amount_minor, currency')
+    .eq('id', b.payment_request_id)
+    .eq('account_id', ctx.accountId)
+    .maybeSingle()
+  if (!req || req.status !== 'pending') return sendBooking(ctx, b.id)
+  await say(
+    ctx,
+    `Pay the deposit of ${formatMinor(Number(req.amount_minor), String(req.currency))} for ${b.service_name} on ${whenLabel(b.starts_at, ctx.rules.tz)} here:\n${req.authorization_url}`,
   )
 }
 

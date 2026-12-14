@@ -3670,7 +3670,7 @@
       "today": "Hoje",
       "count": "{count, plural, =0 {sem marcações} one {# marcação} other {# marcações}}",
       "empty": "Não há marcações neste dia.",
-      "cancelledTitle": "Canceladas ({count})",
+      "cancelledTitle": "Canceladas ou liberadas ({count})",
       "until": "até às {time}",
       "noName": "Sem nome",
       "addedByTeam": "Adicionada pela equipa",
@@ -3681,13 +3681,16 @@
         "confirmed": "Confirmada",
         "completed": "Concluída",
         "no_show": "Faltou",
-        "cancelled": "Cancelada"
+        "cancelled": "Cancelada",
+        "awaiting_deposit": "Aguardando o sinal",
+        "expired": "Reserva liberada"
       },
       "action": {
         "confirm": "Confirmar",
         "cancel": "Cancelar marcação",
         "complete": "Marcar como concluída",
-        "no_show": "Faltou"
+        "no_show": "Faltou",
+        "confirmNoDeposit": "Confirmar sem sinal"
       },
       "done": {
         "confirm": "Confirmada. O cliente foi avisado.",
@@ -3703,7 +3706,10 @@
         "sent": "Lembrete enviado",
         "skipped": "Sem lembrete",
         "failed": "O lembrete falhou"
-      }
+      },
+      "depositPaid": "Sinal de {amount} pago",
+      "depositWaiting": "Sinal de {amount} ainda não pago. Horário reservado até {time}",
+      "depositUnpaid": "Sinal de {amount} não pago"
     },
     "add": {
       "title": "Adicionar uma marcação",
@@ -3795,7 +3801,23 @@
       "templateLanguage": "Idioma",
       "remindersHint": "Se o cliente lhe escreveu nas últimas 24 horas, o lembrete é uma mensagem normal. Caso contrário, o WhatsApp só permite um modelo aprovado: crie um com três variáveis (nome, serviço, dia e hora) e escreva aqui o nome. Sem ele, esses lembretes não são enviados.",
       "save": "Guardar definições",
-      "saved": "Definições de marcações guardadas."
+      "saved": "Definições de marcações guardadas.",
+      "depositTitle": "Sinais",
+      "depositNeedsPayments": "Para pedir sinal, ative primeiro os pagamentos online.",
+      "depositSetUpPayments": "Configurar pagamentos",
+      "depositCurrencyMismatch": "Os pagamentos online estão configurados em {currency}. Escolha {currency} como moeda dos preços para cobrar sinal.",
+      "depositAsk": "Pedir um sinal",
+      "depositNone": "Sem sinal",
+      "depositPercent": "Uma parte do preço do serviço",
+      "depositFixed": "O mesmo valor para todos os serviços",
+      "depositShare": "Sinal",
+      "percentN": "{n}% do preço",
+      "depositPercentHint": "Serviços sem preço, e os gratuitos, não precisam de sinal.",
+      "depositAmount": "Valor do sinal ({currency})",
+      "depositFixedHint": "Serviços gratuitos não precisam de sinal, e o sinal nunca passa do preço do serviço.",
+      "depositHold": "Reservar o horário enquanto pagam",
+      "depositHoldHint": "O cliente recebe um link de pagamento. Se não pagar até lá, o horário fica livre para outros.",
+      "depositExample": "Exemplo: um serviço de {price} precisa de um sinal de {amount} para ser marcado."
     }
   }
 }

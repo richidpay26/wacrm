@@ -36,6 +36,8 @@ export async function createOrderPaymentLink(
     amountMinor: number
     currency: string
     description: string
+    /** Paystack metadata source; bookings pass 'wacrm-booking'. */
+    source?: string
   },
 ): Promise<{ id: string; url: string } | null> {
   if (a.amountMinor <= 0) return null
@@ -70,7 +72,7 @@ export async function createOrderPaymentLink(
       reference,
       callbackUrl: `${base}/pay/return`,
       metadata: {
-        source: 'wacrm-order',
+        source: a.source ?? 'wacrm-order',
         custom_fields: [
           { display_name: 'For', variable_name: 'description', value: a.description },
           { display_name: 'Customer', variable_name: 'customer', value: contact.name || contact.phone || '' },
