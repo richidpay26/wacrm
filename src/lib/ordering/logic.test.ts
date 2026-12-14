@@ -198,3 +198,13 @@ describe('item choices', () => {
     expect(parseItem({ options: null }, true)).toEqual({ ok: true, value: { options: null } })
   })
 })
+
+describe('clip', () => {
+  it('counts the way WhatsApp does, so emoji titles fit', () => {
+    const t = clip('🛵 Delivery +AED 10.00', 20)
+    expect(t.length).toBeLessThanOrEqual(20)
+    expect(t.endsWith('…')).toBe(true)
+    expect(clip('🛵🛵🛵', 4)).toBe('🛵…') // never half an emoji
+    expect(clip('short', 20)).toBe('short')
+  })
+})

@@ -88,6 +88,7 @@ function fakeDb() {
 
 const db = fakeDb()
 const sent: { kind: string; body: string; ids: string[] }[] = []
+let failNextButtons = false
 
 vi.mock('@/lib/automations/admin-client', () => ({ supabaseAdmin: () => db }))
 vi.mock('@/lib/ai/config', () => ({ loadAiConfig: async () => null }))
@@ -104,7 +105,14 @@ vi.mock('@/lib/flows/meta-send', () => ({
     sent.push({ kind: 'image', body: a.caption ?? '', ids: [] })
     return { whatsapp_message_id: 'w' }
   },
-  engineSendInteractiveButtons: async (a: { bodyText: string; buttons: { id: string }[] }) => {
+  engineSendInteractiveButtons: async (a: { bodyText: string; buttons: { id: string; title: string }[] }) => {
+    // The real validator counts UTF-16 units (🛵 is 2) and throws past 20.
+    const long = a.buttons.find((b) => b.title.length > 20)
+    if (long) throw new Error(`button title too long: ${long.title}`)
+    if (failNextButtons) {
+      failNextButtons = false
+      throw new Error('Meta refused the message')
+    }
     sent.push({ kind: 'buttons', body: a.bodyText, ids: a.buttons.map((x) => x.id) })
     return { whatsapp_message_id: 'w' }
   },
@@ -139,6 +147,7 @@ const tap = (id: string) =>
 const last = () => sent[sent.length - 1]
 
 beforeEach(() => {
+  failNextButtons = false
   for (const k of Object.keys(tables)) delete tables[k]
   sent.length = 0
   tables.ordering_settings = [{
@@ -188,13 +197,21 @@ describe('WhatsApp ordering conversation', () => {
 
     await text('Yes please! And no onions')
     expect(sent.some((m) => m.body.includes('Fries + drink added') && m.body.includes('no onions'))).toBe(true)
-    expect(last().body).toBe('Delivery or pickup?')
+    expect(last().body).toBe('Delivery or pickup?\nDelivery costs $3.00.')
     expect(last().ids).toEqual(['ord:ful:delivery', 'ord:ful:pickup'])
 
     await tap('ord:ful:delivery')
     expect(last().body).toContain('delivery address')
 
     await text('12 Park Avenue, Apt 4B')
+    // Nothing is placed until the customer confirms the review.
+    expect(tables.orders[0].status).toBe('cart')
+    expect(last().body).toContain('Please check your order')
+    expect(last().body).toContain('Delivery to: 12 Park Avenue, Apt 4B')
+    expect(last().body).toContain('Total: $27.00')
+    expect(last().ids).toEqual(['ord:pay:cash'])
+
+    await tap('ord:pay:cash')
     const order = tables.orders[0]
     expect(order).toMatchObject({
       status: 'placed', order_number: 208, payment_method: 'cash', fulfilment: 'delivery',
@@ -202,6 +219,8 @@ describe('WhatsApp ordering conversation', () => {
     })
     expect(last().body).toContain('Order #208 confirmed')
     expect(last().body).toContain('Total: $27.00')
+    expect(last().body).toContain('Delivery to: 12 Park Avenue, Apt 4B')
+    expect(last().body).toContain('Pay cash on delivery')
 
     await text('track')
     expect(last().body).toContain('#208 has been sent to the kitchen')
@@ -254,6 +273,7 @@ describe('WhatsApp ordering conversation', () => {
     await tap('ord:ful:delivery')
     expect(last().body).toContain('5 Ring Road')
     await tap('ord:addr:last')
+    await text('yes')
     const cart = tables.orders.find((o) => o.id !== 'old')!
     expect(cart).toMatchObject({ status: 'placed', address: '5 Ring Road', total_minor: 900 })
   })
@@ -297,5 +317,26 @@ describe('WhatsApp ordering conversation', () => {
     expect(tables.order_items).toHaveLength(0)
     expect(last().ids).toEqual(['ord:opt:0', 'ord:opt:1'])
     expect(tables.orders[0].chat_step).toBe('option')
+  })
+
+  it('shows the delivery button with a long currency fee (the 20-character limit)', async () => {
+    tables.ordering_settings[0].currency = 'AED'
+    tables.ordering_settings[0].delivery_fee_minor = 1000
+    tables.ordering_settings[0].upsell_item_id = null
+    await tap(`ord:item:${BEEF}`)
+    await tap('ord:qty:1')
+    await tap('ord:checkout')
+    expect(last().ids).toEqual(['ord:ful:delivery', 'ord:ful:pickup'])
+    expect(last().body).toContain('Delivery costs AED 10.00')
+  })
+
+  it('tells the customer and calls the team when a step fails', async () => {
+    tables.ordering_settings[0].upsell_item_id = null
+    await tap(`ord:item:${FRIES}`)
+    await tap('ord:qty:1')
+    failNextButtons = true
+    expect(await tap('ord:checkout')).toEqual({ consumed: true })
+    expect(last().body).toContain('Someone from our team will help')
+    expect(tables.conversations[0].status).toBe('pending')
   })
 })

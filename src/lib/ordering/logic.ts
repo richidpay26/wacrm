@@ -225,9 +225,18 @@ export function trackingText(o: {
 }
 
 /** Trim to Meta's limits without cutting mid-character. */
+/**
+ * Shorten to at most `max` UTF-16 units, the way the WhatsApp validator
+ * counts (an emoji like 🛵 is 2), without splitting an emoji in half.
+ */
 export function clip(text: string, max: number): string {
-  const chars = Array.from(text)
-  return chars.length <= max ? text : chars.slice(0, max - 1).join('') + '…'
+  if (text.length <= max) return text
+  let out = ''
+  for (const ch of text) {
+    if (out.length + ch.length > max - 1) break
+    out += ch
+  }
+  return out + '…'
 }
 
 /** A choice group on a menu item, e.g. protein. */

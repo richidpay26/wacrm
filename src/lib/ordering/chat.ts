@@ -155,14 +155,38 @@ export async function dispatchInboundToOrdering(input: OrderingDispatchInput): P
     if (input.message.kind === 'interactive_reply') {
       const id = input.message.reply_id
       if (!id.startsWith(REPLY_PREFIX)) return { consumed: false }
-      await handleTap(ctx, id.slice(REPLY_PREFIX.length))
+      await guarded(ctx, () => handleTap(ctx, id.slice(REPLY_PREFIX.length)))
       return { consumed: true }
     }
 
-    return { consumed: await handleText(ctx, input.message.text) }
+    const text = input.message.text
+    let consumed = false
+    await guarded(ctx, async () => {
+      consumed = await handleText(ctx, text)
+    })
+    return { consumed }
   } catch (err) {
     console.error('[ordering] dispatch failed:', err)
     return { consumed: false }
+  }
+}
+
+/**
+ * A step that fails half way (a send WhatsApp refuses, a database error)
+ * must not leave the customer waiting in silence: tell them and bring in
+ * the team, who see the chat in the inbox.
+ */
+async function guarded(ctx: Ctx, run: () => Promise<unknown>): Promise<void> {
+  try {
+    await run()
+  } catch (err) {
+    console.error('[ordering] step failed:', err)
+    try {
+      await say(ctx, "Sorry, something went wrong with your order. Someone from our team will help you here shortly.")
+      await markHandoff(ctx)
+    } catch (sendErr) {
+      console.error('[ordering] could not tell the customer:', sendErr)
+    }
   }
 }
 
@@ -291,6 +315,11 @@ async function handleText(ctx: Ctx, text: string): Promise<boolean> {
         }
         if (/\b(card|online|momo|mobile money|pay now|link)\b/.test(words)) {
           await choosePayment(ctx, 'online')
+          return true
+        }
+        // "yes" / "confirm" when there's only one way to pay.
+        if (parseYesNo(trimmed).answer === true && ctx.settings.cash_enabled !== ctx.settings.online_enabled) {
+          await choosePayment(ctx, ctx.settings.cash_enabled ? 'cash' : 'online')
           return true
         }
         break
@@ -546,9 +575,11 @@ async function advanceCheckout(ctx: Ctx, cart: OrderRow): Promise<void> {
   if (!cart.fulfilment) {
     if (s.delivery_enabled && s.pickup_enabled) {
       await updateCart(ctx, cart.id, { chat_step: 'fulfilment' })
-      const fee = Number(s.delivery_fee_minor) > 0 ? ` +${formatMinor(Number(s.delivery_fee_minor), cart.currency)}` : ''
-      return buttons(ctx, 'Delivery or pickup?', [
-        ['ful:delivery', `🛵 Delivery${fee}`],
+      const fee = Number(s.delivery_fee_minor) > 0
+        ? `\nDelivery costs ${formatMinor(Number(s.delivery_fee_minor), cart.currency)}.`
+        : '\nDelivery is free.'
+      return buttons(ctx, `Delivery or pickup?${fee}`, [
+        ['ful:delivery', '🛵 Delivery'],
         ['ful:pickup', '🏃 Pickup'],
       ])
     }
@@ -559,25 +590,32 @@ async function advanceCheckout(ctx: Ctx, cart: OrderRow): Promise<void> {
   if (cart.fulfilment === 'delivery' && !cart.address) return askAddress(ctx, cart)
 
   if (!cart.payment_method) {
+    // Always end on a review the customer confirms: what they ordered,
+    // where it goes, the total, and how they'll pay (even if there is
+    // only one way). Nothing is placed until they tap.
     const online = s.online_enabled && (await onlinePaymentAvailable(ctx.db, ctx.accountId, cart.currency))
     const cash = s.cash_enabled || !online
-    if (online && cash) {
-      await updateCart(ctx, cart.id, { chat_step: 'payment' })
-      const summary = cartSummaryText(lines, cart.currency, {
-        fulfilment: cart.fulfilment,
-        deliveryFeeMinor: Number(s.delivery_fee_minor),
-        note: cart.note,
-      })
-      const where = cart.fulfilment === 'delivery' ? `Deliver to: ${cart.address}` : 'Pickup'
-      return buttons(ctx, `*Your order*\n${summary}\n\n${where}\n\nHow would you like to pay?`, [
-        ['pay:online', '💳 Pay now'],
-        ['pay:cash', cart.fulfilment === 'delivery' ? '💵 Cash on delivery' : '💵 Pay at pickup'],
-      ])
-    }
-    cart = { ...cart, payment_method: online ? 'online' : 'cash' }
+    await updateCart(ctx, cart.id, { chat_step: 'payment' })
+    const summary = cartSummaryText(lines, cart.currency, {
+      fulfilment: cart.fulfilment,
+      deliveryFeeMinor: Number(s.delivery_fee_minor),
+      note: cart.note,
+    })
+    const opts: [string, string][] = []
+    if (online) opts.push(['pay:online', '💳 Pay now'])
+    if (cash) opts.push(['pay:cash', cart.fulfilment === 'delivery' ? '💵 Cash on delivery' : '💵 Pay at pickup'])
+    return buttons(
+      ctx,
+      `*Please check your order*\n${summary}\n\n${whereText(cart)}\n\n${opts.length > 1 ? 'How would you like to pay?' : 'Tap below to place your order.'}`,
+      opts,
+    )
   }
 
   return finalize(ctx, cart, lines)
+}
+
+function whereText(cart: Pick<OrderRow, 'fulfilment' | 'address'>): string {
+  return cart.fulfilment === 'delivery' ? `🛵 Delivery to: ${cart.address ?? ''}` : '🏃 Pickup'
 }
 
 async function offerUpsell(ctx: Ctx, cart: OrderRow, item?: MenuItemRow | null): Promise<void> {
@@ -642,7 +680,12 @@ async function askAddress(ctx: Ctx, cart: OrderRow): Promise<void> {
 async function choosePayment(ctx: Ctx, m: PaymentMethod): Promise<void> {
   const cart = await findCart(ctx)
   if (!cart) return sendEmptyCart(ctx)
-  return advanceCheckout(ctx, { ...cart, payment_method: m })
+  // The same rule as the review screen: only ways that are on, and cash
+  // whenever online payment can't be used.
+  const onlineOk = ctx.settings.online_enabled && (await onlinePaymentAvailable(ctx.db, ctx.accountId, cart.currency))
+  const cashOk = ctx.settings.cash_enabled || !onlineOk
+  const method: PaymentMethod = m === 'online' ? (onlineOk ? 'online' : 'cash') : cashOk ? 'cash' : 'online'
+  return advanceCheckout(ctx, { ...cart, payment_method: method })
 }
 
 async function finalize(ctx: Ctx, cart: OrderRow, lines: LineRow[]): Promise<void> {
@@ -679,7 +722,7 @@ async function finalize(ctx: Ctx, cart: OrderRow, lines: LineRow[]): Promise<voi
       if (error) throw error
       await say(
         ctx,
-        `*Order ${ref}*\n${summary}\n\n💳 Pay securely here (card or mobile money):\n${link.url}\n\nYour order goes to the kitchen as soon as the payment is through.`,
+        `*Order ${ref}*\n${summary}\n\n${whereText(fresh)}\n\n💳 Pay securely here (card or mobile money):\n${link.url}\n\nYour order goes to the kitchen as soon as the payment is through.`,
       )
       return
     }
@@ -700,8 +743,11 @@ async function finalize(ctx: Ctx, cart: OrderRow, lines: LineRow[]): Promise<voi
     .eq('id', cart.id)
     .eq('status', 'cart')
   if (error) throw error
-  const how = fresh.fulfilment === 'delivery' ? 'Pay cash on delivery.' : 'Pay when you pick it up.'
-  await say(ctx, `✅ *Order ${ref} confirmed*\n${summary}\n\n${how} We'll message you when the kitchen starts it.`)
+  const how = fresh.fulfilment === 'delivery' ? '💵 Pay cash on delivery.' : '💵 Pay when you pick it up.'
+  await say(
+    ctx,
+    `✅ *Order ${ref} confirmed*\n${summary}\n\n${whereText(fresh)}\n${how}\n\nWe've sent it to the kitchen and will message you when it's on the way.`,
+  )
 }
 
 // ------------------------------------------------------------------
