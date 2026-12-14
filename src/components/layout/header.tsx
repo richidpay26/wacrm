@@ -22,6 +22,7 @@ const pageTitles: Record<string, string> = {
   "/dashboard": "dashboard",
   "/inbox": "inbox",
   "/notifications": "notifications",
+  "/orders": "orders",
   "/contacts": "contacts",
   "/pipelines": "pipelines",
   "/broadcasts": "broadcasts",
@@ -34,6 +35,8 @@ const pageTitles: Record<string, string> = {
 // These pages open with their own large heading, so repeating the
 // name in the top bar would show it twice.
 const OWN_HEADING = new Set([
+  "/orders",
+  "/orders/menu",
   "/inbox",
   "/notifications",
   "/contacts",

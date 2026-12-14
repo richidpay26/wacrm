@@ -1,0 +1,537 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
+import { toast } from "sonner";
+import { useTranslations } from "next-intl";
+import {
+  Bell,
+  BellOff,
+  Bike,
+  ChefHat,
+  CircleCheck,
+  Clock,
+  Loader2,
+  MessageSquare,
+  Minus,
+  Plus,
+  ShoppingBag,
+  UtensilsCrossed,
+  X,
+} from "lucide-react";
+
+import { createClient } from "@/lib/supabase/client";
+import { useAuth } from "@/hooks/use-auth";
+import { useCan } from "@/hooks/use-can";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { formatMinor } from "@/lib/payments/format";
+import { cn } from "@/lib/utils";
+import type { KitchenAction, OrderStatus } from "@/lib/ordering/logic";
+
+interface BoardOrder {
+  id: string;
+  order_number: number | null;
+  status: OrderStatus;
+  fulfilment: "delivery" | "pickup" | null;
+  address: string | null;
+  payment_method: "online" | "cash" | null;
+  payment_status: "unpaid" | "paid";
+  note: string | null;
+  currency: string;
+  total_minor: number;
+  ready_minutes: number | null;
+  placed_at: string | null;
+  accepted_at: string | null;
+  created_at: string;
+  completed_at: string | null;
+  cancelled_at: string | null;
+  conversation_id: string | null;
+  contact: { id: string; name: string | null; phone: string | null } | null;
+  order_items: { id: string; name: string; quantity: number }[];
+}
+
+const SOUND_KEY = "orders-board-sound";
+
+function minutesSince(iso: string | null, now: number): number {
+  if (!iso) return 0;
+  return Math.max(0, Math.floor((now - new Date(iso).getTime()) / 60_000));
+}
+
+function beep() {
+  try {
+    const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    const ctx = new Ctx();
+    [0, 0.22].forEach((offset) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.frequency.value = 880;
+      gain.gain.setValueAtTime(0.0001, ctx.currentTime + offset);
+      gain.gain.exponentialRampToValueAtTime(0.25, ctx.currentTime + offset + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + offset + 0.18);
+      osc.connect(gain).connect(ctx.destination);
+      osc.start(ctx.currentTime + offset);
+      osc.stop(ctx.currentTime + offset + 0.2);
+    });
+  } catch {
+    // No audio available: the toast still shows.
+  }
+}
+
+export default function OrdersBoardPage() {
+  const t = useTranslations("Orders.board");
+  const { accountId } = useAuth();
+  const canAct = useCan("send-messages");
+  const [orders, setOrders] = useState<BoardOrder[] | null>(null);
+  const [defaultMinutes, setDefaultMinutes] = useState(25);
+  const [enabled, setEnabled] = useState<boolean | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [now, setNow] = useState(() => Date.now());
+  const [sound, setSound] = useState(false);
+  const seen = useRef<Set<string> | null>(null);
+
+  useEffect(() => {
+     
+    setSound(window.localStorage.getItem(SOUND_KEY) === "on");
+  }, []);
+
+  const load = useCallback(async () => {
+    try {
+      const res = await fetch("/api/ordering/orders", { cache: "no-store" });
+      if (!res.ok) throw new Error(String(res.status));
+      const json = (await res.json()) as { data: BoardOrder[] };
+      const placedIds = json.data.filter((o) => o.status === "placed").map((o) => o.id);
+      if (seen.current) {
+        const fresh = placedIds.filter((id) => !seen.current!.has(id));
+        if (fresh.length) {
+          toast.success(t("newOrderToast", { count: fresh.length }));
+          if (window.localStorage.getItem(SOUND_KEY) === "on") beep();
+        }
+      }
+      seen.current = new Set([...(seen.current ?? []), ...placedIds]);
+      setOrders(json.data);
+    } catch {
+      toast.error(t("loadError"));
+      setOrders((prev) => prev ?? []);
+    }
+  }, [t]);
+
+  useEffect(() => {
+     
+    void load();
+    fetch("/api/ordering/settings")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => {
+        if (!j) return;
+        setDefaultMinutes(j.data.default_ready_minutes ?? 25);
+        setEnabled(!!j.data.is_enabled);
+      })
+      .catch(() => undefined);
+    const poll = window.setInterval(() => void load(), 30_000);
+    const tick = window.setInterval(() => setNow(Date.now()), 30_000);
+    return () => {
+      window.clearInterval(poll);
+      window.clearInterval(tick);
+    };
+  }, [load]);
+
+  // Live: any change to this account's orders reloads the board.
+  useEffect(() => {
+    if (!accountId) return;
+    const supabase = createClient();
+    let timer: number | undefined;
+    const channel = supabase
+      .channel(`orders-board:${accountId}`)
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "orders", filter: `account_id=eq.${accountId}` },
+        () => {
+          window.clearTimeout(timer);
+          timer = window.setTimeout(() => void load(), 400);
+        },
+      )
+      .subscribe();
+    return () => {
+      window.clearTimeout(timer);
+      void supabase.removeChannel(channel);
+    };
+  }, [accountId, load]);
+
+  async function act(order: BoardOrder, action: KitchenAction, readyMinutes?: number) {
+    if (action === "cancel" && !window.confirm(t("cancelConfirm", { ref: `#${order.order_number}` }))) return;
+    setBusy(order.id);
+    try {
+      const res = await fetch(`/api/ordering/orders/${order.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action, ready_minutes: readyMinutes }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        toast.error(json.error ?? t("actionError"));
+      } else if (json.data?.warning) {
+        toast.warning(json.data.warning);
+      }
+      await load();
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  function toggleSound() {
+    const next = !sound;
+    setSound(next);
+    window.localStorage.setItem(SOUND_KEY, next ? "on" : "off");
+    if (next) beep();
+  }
+
+  const groups = useMemo(() => {
+    const list = orders ?? [];
+    return {
+      waiting: list.filter((o) => o.status === "awaiting_payment"),
+      placed: list.filter((o) => o.status === "placed"),
+      cooking: list.filter((o) => o.status === "accepted"),
+      ready: list.filter((o) => o.status === "ready" || o.status === "out_for_delivery"),
+      done: list
+        .filter((o) => o.status === "completed" || o.status === "cancelled")
+        .sort((a, b) => (b.completed_at ?? b.cancelled_at ?? "").localeCompare(a.completed_at ?? a.cancelled_at ?? "")),
+    };
+  }, [orders]);
+
+  return (
+    <div className="space-y-6 p-6">
+      <header className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-semibold text-foreground">{t("title")}</h1>
+          <p className="mt-1 text-sm text-muted-foreground">{t("description")}</p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button variant="outline" onClick={toggleSound} aria-pressed={sound}>
+            {sound ? <Bell className="h-4 w-4" /> : <BellOff className="h-4 w-4" />}
+            {sound ? t("soundOn") : t("soundOff")}
+          </Button>
+          <Link href="/orders/menu" className={buttonVariants({ variant: "outline" })}>
+            <UtensilsCrossed className="h-4 w-4" />
+            {t("editMenu")}
+          </Link>
+        </div>
+      </header>
+
+      {enabled === false && (
+        <div className="rounded-lg border border-status-warning/40 bg-status-warning/10 px-4 py-3 text-sm text-foreground">
+          {t("offNotice")}{" "}
+          <Link href="/orders/menu" className="font-medium text-primary underline underline-offset-2">
+            {t("offNoticeLink")}
+          </Link>
+        </div>
+      )}
+
+      {orders === null ? (
+        <div className="flex h-64 items-center justify-center">
+          <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+        </div>
+      ) : (
+        <>
+          {groups.waiting.length > 0 && (
+            <section aria-labelledby="waiting-h" className="rounded-lg border border-border bg-card px-4 py-3">
+              <h2 id="waiting-h" className="text-sm font-semibold text-foreground">
+                {t("waitingTitle", { count: groups.waiting.length })}
+              </h2>
+              <p className="text-xs text-muted-foreground">{t("waitingHint")}</p>
+              <ul className="mt-2 flex flex-wrap gap-2">
+                {groups.waiting.map((o) => (
+                  <li key={o.id} className="flex items-center gap-2 rounded-md border border-border bg-muted px-2.5 py-1.5 text-sm">
+                    <span className="font-semibold tabular-nums">#{o.order_number}</span>
+                    <span className="text-muted-foreground">{o.contact?.name || o.contact?.phone}</span>
+                    <span className="tabular-nums">{formatMinor(o.total_minor, o.currency)}</span>
+                    {canAct && (
+                      <button
+                        type="button"
+                        onClick={() => act(o, "cancel")}
+                        disabled={busy === o.id}
+                        className="rounded p-0.5 text-muted-foreground hover:bg-background hover:text-foreground"
+                        aria-label={t("cancelOrder", { ref: `#${o.order_number}` })}
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+            <Column title={t("colNew")} icon={ShoppingBag} count={groups.placed.length} empty={t("emptyNew")} accent>
+              {groups.placed.map((o) => (
+                <Ticket key={o.id} order={o} now={now} t={t}>
+                  {canAct && (
+                    <AcceptControl
+                      defaultMinutes={defaultMinutes}
+                      disabled={busy === o.id}
+                      onAccept={(m) => act(o, "accept", m)}
+                      onCancel={() => act(o, "cancel")}
+                      t={t}
+                    />
+                  )}
+                </Ticket>
+              ))}
+            </Column>
+            <Column title={t("colCooking")} icon={ChefHat} count={groups.cooking.length} empty={t("emptyCooking")}>
+              {groups.cooking.map((o) => (
+                <Ticket key={o.id} order={o} now={now} t={t}>
+                  {canAct && (
+                    <ActionRow
+                      primary={{ label: t("markReady"), onClick: () => act(o, "ready") }}
+                      onCancel={() => act(o, "cancel")}
+                      disabled={busy === o.id}
+                      t={t}
+                    />
+                  )}
+                </Ticket>
+              ))}
+            </Column>
+            <Column title={t("colReady")} icon={CircleCheck} count={groups.ready.length} empty={t("emptyReady")}>
+              {groups.ready.map((o) => (
+                <Ticket key={o.id} order={o} now={now} t={t}>
+                  {canAct && (
+                    <ActionRow
+                      primary={
+                        o.status === "ready" && o.fulfilment === "delivery"
+                          ? { label: t("sendRider"), onClick: () => act(o, "dispatch") }
+                          : {
+                              label: o.fulfilment === "delivery" ? t("markDelivered") : t("markPickedUp"),
+                              onClick: () => act(o, "complete"),
+                            }
+                      }
+                      onCancel={() => act(o, "cancel")}
+                      disabled={busy === o.id}
+                      t={t}
+                    />
+                  )}
+                </Ticket>
+              ))}
+            </Column>
+          </div>
+
+          {groups.done.length > 0 && (
+            <section aria-labelledby="done-h">
+              <h2 id="done-h" className="mb-2 text-sm font-semibold text-foreground">
+                {t("doneTitle")}
+              </h2>
+              <ul className="divide-y divide-border rounded-lg border border-border bg-card text-sm">
+                {groups.done.map((o) => (
+                  <li key={o.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-2">
+                    <span className="w-14 font-semibold tabular-nums">#{o.order_number}</span>
+                    <span className="min-w-0 flex-1 truncate text-muted-foreground">
+                      {o.order_items.map((i) => `${i.quantity} x ${i.name}`).join(", ")}
+                    </span>
+                    <span className="tabular-nums">{formatMinor(o.total_minor, o.currency)}</span>
+                    <span
+                      className={cn(
+                        "text-xs font-medium",
+                        o.status === "cancelled" ? "text-status-critical" : "text-status-good",
+                      )}
+                    >
+                      {o.status === "cancelled" ? t("statusCancelled") : t("statusDone")}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
+type T = ReturnType<typeof useTranslations>;
+
+function Column({
+  title,
+  icon: Icon,
+  count,
+  empty,
+  accent,
+  children,
+}: {
+  title: string;
+  icon: typeof ShoppingBag;
+  count: number;
+  empty: string;
+  accent?: boolean;
+  children: React.ReactNode;
+}) {
+  return (
+    <section className="flex min-h-48 flex-col rounded-xl border border-border bg-muted/40 p-3">
+      <h2 className="mb-3 flex items-center gap-2 px-1 text-sm font-semibold text-foreground">
+        <Icon className={cn("h-4 w-4", accent ? "text-primary" : "text-muted-foreground")} />
+        {title}
+        <span
+          className={cn(
+            "ml-auto rounded-full px-2 py-0.5 text-xs tabular-nums",
+            accent && count > 0 ? "bg-primary text-primary-foreground" : "bg-background text-muted-foreground",
+          )}
+        >
+          {count}
+        </span>
+      </h2>
+      <div className="flex flex-1 flex-col gap-3">
+        {count === 0 ? <p className="px-1 py-6 text-center text-sm text-muted-foreground">{empty}</p> : children}
+      </div>
+    </section>
+  );
+}
+
+function Ticket({ order: o, now, t, children }: { order: BoardOrder; now: number; t: T; children?: React.ReactNode }) {
+  const since = minutesSince(o.placed_at ?? o.created_at, now);
+  const due =
+    o.status === "accepted" && o.accepted_at && o.ready_minutes
+      ? Math.round((new Date(o.accepted_at).getTime() + o.ready_minutes * 60_000 - now) / 60_000)
+      : null;
+  const paid = o.payment_status === "paid";
+  return (
+    <article className="rounded-lg border border-border bg-card p-4 shadow-sm">
+      <div className="flex items-start justify-between gap-2">
+        <div>
+          <p className="text-xl font-bold tabular-nums text-foreground">#{o.order_number}</p>
+          <p className="text-xs text-muted-foreground">{o.contact?.name || o.contact?.phone || t("customer")}</p>
+        </div>
+        <div className="flex flex-col items-end gap-1">
+          <span
+            className={cn(
+              "rounded-full border px-2 py-0.5 text-[11px] font-semibold",
+              paid
+                ? "border-status-good/40 bg-status-good/10 text-status-good"
+                : "border-status-warning/40 bg-status-warning/10 text-status-warning",
+            )}
+          >
+            {paid ? t("paid") : t("cashDue", { amount: formatMinor(o.total_minor, o.currency) })}
+          </span>
+          <span className="flex items-center gap-1 text-xs tabular-nums text-muted-foreground">
+            <Clock className="h-3 w-3" />
+            {due !== null
+              ? due >= 0
+                ? t("dueIn", { min: due })
+                : t("overdue", { min: -due })
+              : t("minutesAgo", { min: since })}
+          </span>
+        </div>
+      </div>
+
+      <ul className="mt-3 space-y-1">
+        {o.order_items.map((i) => (
+          <li key={i.id} className="text-base font-semibold text-foreground">
+            <span className="tabular-nums">{i.quantity}</span> x {i.name}
+          </li>
+        ))}
+      </ul>
+
+      {o.note && (
+        <p className="mt-2 rounded-md bg-status-critical/10 px-2 py-1 text-sm font-semibold text-status-critical">
+          {o.note}
+        </p>
+      )}
+
+      <div className="mt-3 flex items-start gap-1.5 border-t border-border pt-2 text-sm text-muted-foreground">
+        {o.fulfilment === "delivery" ? <Bike className="mt-0.5 h-4 w-4 shrink-0" /> : <ShoppingBag className="mt-0.5 h-4 w-4 shrink-0" />}
+        <span className="min-w-0">
+          {o.status === "out_for_delivery"
+            ? t("onTheWay")
+            : o.fulfilment === "delivery"
+              ? t("deliveryTo", { address: o.address ?? "" })
+              : t("pickup")}
+        </span>
+        {o.conversation_id && (
+          <Link
+            href={`/inbox?c=${o.conversation_id}`}
+            className="ml-auto shrink-0 rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+            aria-label={t("openChat")}
+            title={t("openChat")}
+          >
+            <MessageSquare className="h-4 w-4" />
+          </Link>
+        )}
+      </div>
+
+      {children && <div className="mt-3">{children}</div>}
+    </article>
+  );
+}
+
+function AcceptControl({
+  defaultMinutes,
+  disabled,
+  onAccept,
+  onCancel,
+  t,
+}: {
+  defaultMinutes: number;
+  disabled: boolean;
+  onAccept: (minutes: number) => void;
+  onCancel: () => void;
+  t: T;
+}) {
+  const [minutes, setMinutes] = useState(defaultMinutes);
+  useEffect(() => {
+     
+    setMinutes(defaultMinutes);
+  }, [defaultMinutes]);
+  const step = (d: number) => setMinutes((m) => Math.min(240, Math.max(5, m + d)));
+  return (
+    <div className="space-y-2">
+      <div className="flex items-center justify-between rounded-md border border-border px-2 py-1">
+        <span className="text-xs text-muted-foreground">{t("readyIn")}</span>
+        <div className="flex items-center gap-1">
+          <button
+            type="button"
+            onClick={() => step(-5)}
+            className="rounded p-1 hover:bg-muted"
+            aria-label={t("lessTime")}
+          >
+            <Minus className="h-3.5 w-3.5" />
+          </button>
+          <span className="w-14 text-center text-sm font-semibold tabular-nums">{t("minutes", { min: minutes })}</span>
+          <button
+            type="button"
+            onClick={() => step(5)}
+            className="rounded p-1 hover:bg-muted"
+            aria-label={t("moreTime")}
+          >
+            <Plus className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      </div>
+      <ActionRow
+        primary={{ label: t("accept", { min: minutes }), onClick: () => onAccept(minutes) }}
+        onCancel={onCancel}
+        disabled={disabled}
+        t={t}
+      />
+    </div>
+  );
+}
+
+function ActionRow({
+  primary,
+  onCancel,
+  disabled,
+  t,
+}: {
+  primary: { label: string; onClick: () => void };
+  onCancel: () => void;
+  disabled: boolean;
+  t: T;
+}) {
+  return (
+    <div className="flex gap-2">
+      <Button className="flex-1" onClick={primary.onClick} disabled={disabled}>
+        {disabled && <Loader2 className="h-4 w-4 animate-spin" />}
+        {primary.label}
+      </Button>
+      <Button variant="ghost" onClick={onCancel} disabled={disabled} aria-label={t("cancel")} title={t("cancel")}>
+        <X className="h-4 w-4" />
+      </Button>
+    </div>
+  );
+}

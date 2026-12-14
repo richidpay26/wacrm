@@ -232,6 +232,12 @@ function SignupPageInner() {
             >
               {loading ? t("creating") : t("submit")}
             </Button>
+            <p className="text-center text-xs text-muted-foreground">
+              {t.rich("agree", {
+                terms: (chunks) => <Link href="/terms" className="underline underline-offset-2 hover:text-foreground">{chunks}</Link>,
+                privacy: (chunks) => <Link href="/privacy" className="underline underline-offset-2 hover:text-foreground">{chunks}</Link>,
+              })}
+            </p>
           </form>
 
           <p className="mt-6 text-center text-sm text-muted-foreground">

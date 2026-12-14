@@ -1,0 +1,739 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
+import { toast } from "sonner";
+import { useTranslations } from "next-intl";
+import { ArrowLeft, ImagePlus, Loader2, Pencil, Plus, Trash2 } from "lucide-react";
+
+import { useCan } from "@/hooks/use-can";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
+import { Textarea } from "@/components/ui/textarea";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { formatMinor } from "@/lib/payments/format";
+import { uploadAccountMedia, MEDIA_MAX_BYTES_BY_KIND } from "@/lib/storage/upload-media";
+import { cn } from "@/lib/utils";
+
+interface Category {
+  id: string;
+  name: string;
+  description: string;
+  sort_order: number;
+  is_active: boolean;
+}
+
+interface Item {
+  id: string;
+  category_id: string;
+  name: string;
+  description: string;
+  price_minor: number;
+  image_url: string | null;
+  sort_order: number;
+  is_active: boolean;
+}
+
+interface Settings {
+  is_enabled: boolean;
+  business_name: string;
+  welcome_text: string;
+  trigger_keywords: string[];
+  currency: string;
+  delivery_enabled: boolean;
+  pickup_enabled: boolean;
+  delivery_fee_minor: number;
+  cash_enabled: boolean;
+  online_enabled: boolean;
+  upsell_item_id: string | null;
+  upsell_text: string;
+  review_url: string;
+  default_ready_minutes: number;
+}
+
+const CURRENCIES = ["USD", "GHS", "NGN", "KES", "ZAR", "XOF", "EUR", "GBP", "AED", "CAD"];
+/** WhatsApp shows at most 10 rows in a list: 10 categories, and 9 items plus "Back to menu". */
+const MAX_CATEGORIES_SHOWN = 10;
+const MAX_ITEMS_SHOWN = 9;
+
+async function send(url: string, method: string, body?: unknown) {
+  const res = await fetch(url, {
+    method,
+    headers: { "Content-Type": "application/json" },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(json.error ?? "Request failed");
+  return json;
+}
+
+const minorToInput = (m: number) => (m / 100).toFixed(2).replace(/\.00$/, "");
+
+export default function MenuPage() {
+  const t = useTranslations("Orders.menu");
+  const canEdit = useCan("edit-settings");
+  const [tab, setTab] = useState<"menu" | "settings">("menu");
+  const [categories, setCategories] = useState<Category[] | null>(null);
+  const [items, setItems] = useState<Item[]>([]);
+  const [settings, setSettings] = useState<Settings | null>(null);
+  const [payments, setPayments] = useState<{ currency: string } | null>(null);
+  const [catDialog, setCatDialog] = useState<Partial<Category> | null>(null);
+  const [itemDialog, setItemDialog] = useState<Partial<Item> | null>(null);
+
+  const load = useCallback(async () => {
+    try {
+      const [menuRes, setRes] = await Promise.all([fetch("/api/ordering/menu"), fetch("/api/ordering/settings")]);
+      const menu = await menuRes.json();
+      const s = await setRes.json();
+      if (!menuRes.ok || !setRes.ok) throw new Error();
+      setCategories(menu.categories);
+      setItems(menu.items);
+      setSettings(s.data);
+      setPayments(s.payments);
+    } catch {
+      toast.error(t("loadError"));
+      setCategories((c) => c ?? []);
+    }
+  }, [t]);
+
+  useEffect(() => {
+     
+    void load();
+  }, [load]);
+
+  const currency = settings?.currency ?? "USD";
+  const byCategory = useMemo(() => {
+    const map = new Map<string, Item[]>();
+    for (const i of items) map.set(i.category_id, [...(map.get(i.category_id) ?? []), i]);
+    return map;
+  }, [items]);
+
+  async function removeCategory(c: Category) {
+    const n = byCategory.get(c.id)?.length ?? 0;
+    if (!window.confirm(n ? t("deleteCategoryWithItems", { name: c.name, count: n }) : t("deleteCategory", { name: c.name }))) return;
+    try {
+      await send(`/api/ordering/categories/${c.id}`, "DELETE");
+      await load();
+    } catch (e) {
+      toast.error((e as Error).message);
+    }
+  }
+
+  async function removeItem(i: Item) {
+    if (!window.confirm(t("deleteItem", { name: i.name }))) return;
+    try {
+      await send(`/api/ordering/items/${i.id}`, "DELETE");
+      await load();
+    } catch (e) {
+      toast.error((e as Error).message);
+    }
+  }
+
+  async function toggleItem(i: Item, active: boolean) {
+    setItems((prev) => prev.map((x) => (x.id === i.id ? { ...x, is_active: active } : x)));
+    try {
+      await send(`/api/ordering/items/${i.id}`, "PATCH", { is_active: active });
+    } catch (e) {
+      toast.error((e as Error).message);
+      await load();
+    }
+  }
+
+  if (categories === null || settings === null) {
+    return (
+      <div className="flex h-64 items-center justify-center">
+        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+      </div>
+    );
+  }
+
+  const activeCats = categories.filter((c) => c.is_active);
+
+  return (
+    <div className="space-y-6 p-6">
+      <header className="space-y-3">
+        <Link href="/orders" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
+          <ArrowLeft className="h-4 w-4" />
+          {t("back")}
+        </Link>
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h1 className="text-2xl font-semibold text-foreground">{t("title")}</h1>
+            <p className="mt-1 max-w-2xl text-sm text-muted-foreground">{t("description")}</p>
+          </div>
+          <span
+            className={cn(
+              "rounded-full border px-2.5 py-1 text-xs font-semibold",
+              settings.is_enabled
+                ? "border-status-good/40 bg-status-good/10 text-status-good"
+                : "border-border bg-muted text-muted-foreground",
+            )}
+          >
+            {settings.is_enabled ? t("statusOn") : t("statusOff")}
+          </span>
+        </div>
+        <div role="tablist" className="inline-flex rounded-lg border border-border bg-muted p-0.5">
+          {(["menu", "settings"] as const).map((k) => (
+            <button
+              key={k}
+              role="tab"
+              type="button"
+              aria-selected={tab === k}
+              onClick={() => setTab(k)}
+              className={cn(
+                "rounded-md px-3 py-1.5 text-sm font-medium transition-colors",
+                tab === k ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              {k === "menu" ? t("tabMenu") : t("tabSettings")}
+            </button>
+          ))}
+        </div>
+      </header>
+
+      {tab === "menu" ? (
+        <div className="space-y-4">
+          {activeCats.length > MAX_CATEGORIES_SHOWN && (
+            <p className="text-sm text-status-warning">{t("tooManyCategories", { max: MAX_CATEGORIES_SHOWN })}</p>
+          )}
+          {categories.length === 0 ? (
+            <div className="rounded-xl border border-dashed border-border p-10 text-center">
+              <p className="font-medium text-foreground">{t("emptyTitle")}</p>
+              <p className="mt-1 text-sm text-muted-foreground">{t("emptyBody")}</p>
+              {canEdit && (
+                <Button className="mt-4" onClick={() => setCatDialog({ name: "", description: "", is_active: true })}>
+                  <Plus className="h-4 w-4" />
+                  {t("addCategory")}
+                </Button>
+              )}
+            </div>
+          ) : (
+            <>
+              {categories.map((c) => {
+                const list = byCategory.get(c.id) ?? [];
+                const shown = list.filter((i) => i.is_active).length;
+                return (
+                  <section key={c.id} className="rounded-xl border border-border bg-card">
+                    <div className="flex flex-wrap items-center gap-3 border-b border-border px-4 py-3">
+                      <div className="min-w-0 flex-1">
+                        <h2 className="flex items-center gap-2 font-semibold text-foreground">
+                          {c.name}
+                          {!c.is_active && (
+                            <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
+                              {t("hidden")}
+                            </span>
+                          )}
+                        </h2>
+                        {c.description && <p className="text-sm text-muted-foreground">{c.description}</p>}
+                        {shown > MAX_ITEMS_SHOWN && (
+                          <p className="text-xs text-status-warning">{t("tooManyItems", { max: MAX_ITEMS_SHOWN })}</p>
+                        )}
+                      </div>
+                      {canEdit && (
+                        <div className="flex items-center gap-1">
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => setItemDialog({ category_id: c.id, name: "", description: "", is_active: true, image_url: null })}
+                          >
+                            <Plus className="h-3.5 w-3.5" />
+                            {t("addItem")}
+                          </Button>
+                          <Button size="icon-sm" variant="ghost" onClick={() => setCatDialog(c)} aria-label={t("editCategoryAria", { name: c.name })}>
+                            <Pencil className="h-3.5 w-3.5" />
+                          </Button>
+                          <Button size="icon-sm" variant="ghost" onClick={() => removeCategory(c)} aria-label={t("deleteCategoryAria", { name: c.name })}>
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </Button>
+                        </div>
+                      )}
+                    </div>
+                    {list.length === 0 ? (
+                      <p className="px-4 py-5 text-sm text-muted-foreground">{t("noItems")}</p>
+                    ) : (
+                      <ul className="divide-y divide-border">
+                        {list.map((i) => (
+                          <li key={i.id} className={cn("flex items-center gap-3 px-4 py-3", !i.is_active && "opacity-60")}>
+                            <div className="h-14 w-14 shrink-0 overflow-hidden rounded-md bg-muted">
+                              {i.image_url ? (
+                                // eslint-disable-next-line @next/next/no-img-element
+                                <img src={i.image_url} alt="" className="h-full w-full object-cover" />
+                              ) : (
+                                <div className="flex h-full w-full items-center justify-center text-muted-foreground">
+                                  <ImagePlus className="h-5 w-5" />
+                                </div>
+                              )}
+                            </div>
+                            <div className="min-w-0 flex-1">
+                              <p className="font-medium text-foreground">{i.name}</p>
+                              {i.description && <p className="truncate text-sm text-muted-foreground">{i.description}</p>}
+                            </div>
+                            <p className="shrink-0 font-semibold tabular-nums text-foreground">{formatMinor(i.price_minor, currency)}</p>
+                            {canEdit && (
+                              <div className="flex shrink-0 items-center gap-1">
+                                <Switch
+                                  checked={i.is_active}
+                                  onCheckedChange={(v) => toggleItem(i, v)}
+                                  aria-label={t("availableAria", { name: i.name })}
+                                />
+                                <Button size="icon-sm" variant="ghost" onClick={() => setItemDialog(i)} aria-label={t("editItemAria", { name: i.name })}>
+                                  <Pencil className="h-3.5 w-3.5" />
+                                </Button>
+                                <Button size="icon-sm" variant="ghost" onClick={() => removeItem(i)} aria-label={t("deleteItemAria", { name: i.name })}>
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </Button>
+                              </div>
+                            )}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </section>
+                );
+              })}
+              {canEdit && (
+                <Button variant="outline" onClick={() => setCatDialog({ name: "", description: "", is_active: true })}>
+                  <Plus className="h-4 w-4" />
+                  {t("addCategory")}
+                </Button>
+              )}
+            </>
+          )}
+        </div>
+      ) : (
+        <SettingsForm
+          initial={settings}
+          items={items}
+          payments={payments}
+          canEdit={canEdit}
+          onSaved={(s) => setSettings(s)}
+        />
+      )}
+
+      {catDialog && (
+        <CategoryDialog value={catDialog} onClose={() => setCatDialog(null)} onSaved={load} />
+      )}
+      {itemDialog && (
+        <ItemDialog
+          value={itemDialog}
+          categories={categories}
+          currency={currency}
+          onClose={() => setItemDialog(null)}
+          onSaved={load}
+        />
+      )}
+    </div>
+  );
+}
+
+function Counter({ value, max }: { value: string; max: number }) {
+  const n = Array.from(value).length;
+  return <span className={cn("text-xs tabular-nums", n > max ? "text-status-critical" : "text-muted-foreground")}>{n}/{max}</span>;
+}
+
+function CategoryDialog({
+  value,
+  onClose,
+  onSaved,
+}: {
+  value: Partial<Category>;
+  onClose: () => void;
+  onSaved: () => Promise<void>;
+}) {
+  const t = useTranslations("Orders.menu");
+  const [name, setName] = useState(value.name ?? "");
+  const [description, setDescription] = useState(value.description ?? "");
+  const [active, setActive] = useState(value.is_active ?? true);
+  const [saving, setSaving] = useState(false);
+
+  async function save() {
+    setSaving(true);
+    try {
+      const body = { name, description, is_active: active };
+      if (value.id) await send(`/api/ordering/categories/${value.id}`, "PATCH", body);
+      else await send("/api/ordering/categories", "POST", body);
+      await onSaved();
+      onClose();
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="bg-popover text-popover-foreground sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>{value.id ? t("editCategory") : t("newCategory")}</DialogTitle>
+          <DialogDescription>{t("categoryHint")}</DialogDescription>
+        </DialogHeader>
+        <div className="space-y-4">
+          <div className="space-y-1.5">
+            <div className="flex justify-between">
+              <Label htmlFor="cat-name">{t("name")}</Label>
+              <Counter value={name} max={24} />
+            </div>
+            <Input id="cat-name" value={name} onChange={(e) => setName(e.target.value)} placeholder={t("categoryNamePlaceholder")} />
+          </div>
+          <div className="space-y-1.5">
+            <div className="flex justify-between">
+              <Label htmlFor="cat-desc">{t("descriptionLabel")}</Label>
+              <Counter value={description} max={72} />
+            </div>
+            <Input id="cat-desc" value={description} onChange={(e) => setDescription(e.target.value)} placeholder={t("categoryDescPlaceholder")} />
+          </div>
+          <label className="flex items-center justify-between gap-3 rounded-md border border-border p-3">
+            <span className="text-sm">{t("showCategory")}</span>
+            <Switch checked={active} onCheckedChange={setActive} />
+          </label>
+        </div>
+        <DialogFooter>
+          <Button variant="ghost" onClick={onClose} disabled={saving}>{t("cancel")}</Button>
+          <Button onClick={save} disabled={saving || !name.trim()}>
+            {saving && <Loader2 className="h-4 w-4 animate-spin" />}
+            {t("save")}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function ItemDialog({
+  value,
+  categories,
+  currency,
+  onClose,
+  onSaved,
+}: {
+  value: Partial<Item>;
+  categories: Category[];
+  currency: string;
+  onClose: () => void;
+  onSaved: () => Promise<void>;
+}) {
+  const t = useTranslations("Orders.menu");
+  const [categoryId, setCategoryId] = useState(value.category_id ?? categories[0]?.id ?? "");
+  const [name, setName] = useState(value.name ?? "");
+  const [description, setDescription] = useState(value.description ?? "");
+  const [price, setPrice] = useState(value.price_minor ? minorToInput(value.price_minor) : "");
+  const [imageUrl, setImageUrl] = useState<string | null>(value.image_url ?? null);
+  const [active, setActive] = useState(value.is_active ?? true);
+  const [uploading, setUploading] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  async function onFile(file: File | undefined) {
+    if (!file) return;
+    if (!["image/jpeg", "image/png"].includes(file.type)) return toast.error(t("photoType"));
+    if (file.size > MEDIA_MAX_BYTES_BY_KIND.image) return toast.error(t("photoSize"));
+    setUploading(true);
+    try {
+      const { mediaUrl } = await uploadAccountMedia("flow-media", file);
+      setImageUrl(mediaUrl);
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setUploading(false);
+    }
+  }
+
+  async function save() {
+    setSaving(true);
+    try {
+      const body = { category_id: categoryId, name, description, price, image_url: imageUrl, is_active: active };
+      if (value.id) await send(`/api/ordering/items/${value.id}`, "PATCH", body);
+      else await send("/api/ordering/items", "POST", body);
+      await onSaved();
+      onClose();
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="bg-popover text-popover-foreground sm:max-w-lg">
+        <DialogHeader>
+          <DialogTitle>{value.id ? t("editItem") : t("newItem")}</DialogTitle>
+          <DialogDescription>{t("itemHint")}</DialogDescription>
+        </DialogHeader>
+        <div className="space-y-4">
+          <div className="flex gap-4">
+            <button
+              type="button"
+              onClick={() => fileRef.current?.click()}
+              disabled={uploading}
+              className="flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-dashed border-border bg-muted text-muted-foreground hover:border-primary/50"
+              aria-label={imageUrl ? t("changePhoto") : t("addPhoto")}
+            >
+              {uploading ? (
+                <Loader2 className="h-5 w-5 animate-spin" />
+              ) : imageUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={imageUrl} alt="" className="h-full w-full object-cover" />
+              ) : (
+                <ImagePlus className="h-6 w-6" />
+              )}
+            </button>
+            <input
+              ref={fileRef}
+              type="file"
+              accept="image/jpeg,image/png"
+              className="hidden"
+              onChange={(e) => onFile(e.target.files?.[0])}
+            />
+            <div className="flex-1 space-y-1 text-sm">
+              <p className="font-medium text-foreground">{t("photo")}</p>
+              <p className="text-muted-foreground">{t("photoHint")}</p>
+              {imageUrl && (
+                <button type="button" onClick={() => setImageUrl(null)} className="text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground">
+                  {t("removePhoto")}
+                </button>
+              )}
+            </div>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="item-cat">{t("category")}</Label>
+              <select
+                id="item-cat"
+                value={categoryId}
+                onChange={(e) => setCategoryId(e.target.value)}
+                className="h-8 w-full rounded-lg border border-input bg-transparent px-2.5 text-sm"
+              >
+                {categories.map((c) => (
+                  <option key={c.id} value={c.id}>{c.name}</option>
+                ))}
+              </select>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="item-price">{t("price", { currency })}</Label>
+              <Input id="item-price" inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} placeholder="9.50" />
+            </div>
+          </div>
+          <div className="space-y-1.5">
+            <div className="flex justify-between">
+              <Label htmlFor="item-name">{t("name")}</Label>
+              <Counter value={name} max={24} />
+            </div>
+            <Input id="item-name" value={name} onChange={(e) => setName(e.target.value)} placeholder={t("itemNamePlaceholder")} />
+          </div>
+          <div className="space-y-1.5">
+            <div className="flex justify-between">
+              <Label htmlFor="item-desc">{t("descriptionLabel")}</Label>
+              <Counter value={description} max={60} />
+            </div>
+            <Input id="item-desc" value={description} onChange={(e) => setDescription(e.target.value)} placeholder={t("itemDescPlaceholder")} />
+          </div>
+          <label className="flex items-center justify-between gap-3 rounded-md border border-border p-3">
+            <span className="text-sm">{t("available")}</span>
+            <Switch checked={active} onCheckedChange={setActive} />
+          </label>
+        </div>
+        <DialogFooter>
+          <Button variant="ghost" onClick={onClose} disabled={saving}>{t("cancel")}</Button>
+          <Button onClick={save} disabled={saving || uploading || !name.trim() || !price.trim() || !categoryId}>
+            {saving && <Loader2 className="h-4 w-4 animate-spin" />}
+            {t("save")}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function SettingsForm({
+  initial,
+  items,
+  payments,
+  canEdit,
+  onSaved,
+}: {
+  initial: Settings;
+  items: Item[];
+  payments: { currency: string } | null;
+  canEdit: boolean;
+  onSaved: (s: Settings) => void;
+}) {
+  const t = useTranslations("Orders.settings");
+  const [s, setS] = useState(initial);
+  const [keywords, setKeywords] = useState(initial.trigger_keywords.join(", "));
+  const [fee, setFee] = useState(minorToInput(initial.delivery_fee_minor));
+  const [saving, setSaving] = useState(false);
+  const set = <K extends keyof Settings>(k: K, v: Settings[K]) => setS((prev) => ({ ...prev, [k]: v }));
+  const onlineBlocked = !payments || payments.currency !== s.currency;
+
+  async function save() {
+    setSaving(true);
+    try {
+      const json = await send("/api/ordering/settings", "PUT", {
+        ...s,
+        trigger_keywords: keywords.split(","),
+        delivery_fee: fee,
+      });
+      onSaved(json.data);
+      setS(json.data);
+      toast.success(t("saved"));
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  const row = "flex items-center justify-between gap-4 rounded-md border border-border p-3";
+  return (
+    <fieldset disabled={!canEdit} className="max-w-2xl space-y-6">
+      {!canEdit && <p className="text-sm text-muted-foreground">{t("readOnly")}</p>}
+
+      <label className={row}>
+        <span>
+          <span className="block text-sm font-medium text-foreground">{t("enabled")}</span>
+          <span className="block text-xs text-muted-foreground">{t("enabledHint")}</span>
+        </span>
+        <Switch checked={s.is_enabled} onCheckedChange={(v) => set("is_enabled", v)} />
+      </label>
+
+      <section className="space-y-4">
+        <h2 className="text-sm font-semibold text-foreground">{t("welcomeTitle")}</h2>
+        <div className="space-y-1.5">
+          <Label htmlFor="biz">{t("businessName")}</Label>
+          <Input id="biz" value={s.business_name} onChange={(e) => set("business_name", e.target.value)} placeholder={t("businessNamePlaceholder")} />
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="welcome">{t("welcomeText")}</Label>
+          <Textarea id="welcome" rows={3} value={s.welcome_text} onChange={(e) => set("welcome_text", e.target.value)} placeholder={t("welcomePlaceholder")} />
+          <p className="text-xs text-muted-foreground">{t("welcomeHint")}</p>
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="kw">{t("keywords")}</Label>
+          <Input id="kw" value={keywords} onChange={(e) => setKeywords(e.target.value)} />
+          <p className="text-xs text-muted-foreground">{t("keywordsHint")}</p>
+        </div>
+      </section>
+
+      <section className="space-y-3">
+        <h2 className="text-sm font-semibold text-foreground">{t("fulfilmentTitle")}</h2>
+        <label className={row}>
+          <span className="text-sm">{t("delivery")}</span>
+          <Switch checked={s.delivery_enabled} onCheckedChange={(v) => set("delivery_enabled", v)} />
+        </label>
+        {s.delivery_enabled && (
+          <div className="space-y-1.5 pl-1">
+            <Label htmlFor="fee">{t("deliveryFee", { currency: s.currency })}</Label>
+            <Input id="fee" inputMode="decimal" className="max-w-40" value={fee} onChange={(e) => setFee(e.target.value)} />
+          </div>
+        )}
+        <label className={row}>
+          <span className="text-sm">{t("pickup")}</span>
+          <Switch checked={s.pickup_enabled} onCheckedChange={(v) => set("pickup_enabled", v)} />
+        </label>
+        <div className="space-y-1.5">
+          <Label htmlFor="ready">{t("readyMinutes")}</Label>
+          <Input
+            id="ready"
+            type="number"
+            min={1}
+            max={240}
+            className="max-w-40"
+            value={s.default_ready_minutes}
+            onChange={(e) => set("default_ready_minutes", Number(e.target.value))}
+          />
+          <p className="text-xs text-muted-foreground">{t("readyMinutesHint")}</p>
+        </div>
+      </section>
+
+      <section className="space-y-3">
+        <h2 className="text-sm font-semibold text-foreground">{t("paymentTitle")}</h2>
+        <div className="space-y-1.5">
+          <Label htmlFor="cur">{t("currency")}</Label>
+          <select
+            id="cur"
+            value={s.currency}
+            onChange={(e) => set("currency", e.target.value)}
+            className="h-8 w-40 rounded-lg border border-input bg-transparent px-2.5 text-sm"
+          >
+            {[...new Set([s.currency, ...CURRENCIES])].map((c) => (
+              <option key={c} value={c}>{c}</option>
+            ))}
+          </select>
+        </div>
+        <label className={row}>
+          <span className="text-sm">{t("cash")}</span>
+          <Switch checked={s.cash_enabled} onCheckedChange={(v) => set("cash_enabled", v)} />
+        </label>
+        <label className={row}>
+          <span>
+            <span className="block text-sm">{t("online")}</span>
+            <span className="block text-xs text-muted-foreground">
+              {!payments
+                ? t("onlineNeedsPaystack")
+                : payments.currency !== s.currency
+                  ? t("onlineCurrencyMismatch", { currency: payments.currency })
+                  : t("onlineHint")}
+            </span>
+          </span>
+          <Switch
+            checked={s.online_enabled && !onlineBlocked}
+            disabled={onlineBlocked}
+            onCheckedChange={(v) => set("online_enabled", v)}
+          />
+        </label>
+      </section>
+
+      <section className="space-y-3">
+        <h2 className="text-sm font-semibold text-foreground">{t("upsellTitle")}</h2>
+        <p className="text-xs text-muted-foreground">{t("upsellHint")}</p>
+        <div className="space-y-1.5">
+          <Label htmlFor="upsell">{t("upsellItem")}</Label>
+          <select
+            id="upsell"
+            value={s.upsell_item_id ?? ""}
+            onChange={(e) => set("upsell_item_id", e.target.value || null)}
+            className="h-8 w-full max-w-sm rounded-lg border border-input bg-transparent px-2.5 text-sm"
+          >
+            <option value="">{t("upsellNone")}</option>
+            {items.map((i) => (
+              <option key={i.id} value={i.id}>{i.name} ({formatMinor(i.price_minor, s.currency)})</option>
+            ))}
+          </select>
+        </div>
+        {s.upsell_item_id && (
+          <div className="space-y-1.5">
+            <Label htmlFor="upsell-text">{t("upsellText")}</Label>
+            <Input id="upsell-text" value={s.upsell_text} onChange={(e) => set("upsell_text", e.target.value)} placeholder={t("upsellTextPlaceholder")} />
+          </div>
+        )}
+      </section>
+
+      <section className="space-y-3">
+        <h2 className="text-sm font-semibold text-foreground">{t("reviewTitle")}</h2>
+        <div className="space-y-1.5">
+          <Label htmlFor="review">{t("reviewUrl")}</Label>
+          <Input id="review" type="url" value={s.review_url} onChange={(e) => set("review_url", e.target.value)} placeholder="https://g.page/r/…/review" />
+          <p className="text-xs text-muted-foreground">{t("reviewHint")}</p>
+        </div>
+      </section>
+
+      {canEdit && (
+        <Button onClick={save} disabled={saving}>
+          {saving && <Loader2 className="h-4 w-4 animate-spin" />}
+          {t("save")}
+        </Button>
+      )}
+    </fieldset>
+  );
+}

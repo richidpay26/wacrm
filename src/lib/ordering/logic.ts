@@ -1,0 +1,231 @@
+/**
+ * Pure helpers for WhatsApp ordering: no database, no network. Shared by
+ * the chat engine, the kitchen routes and the tests.
+ */
+import { formatMinor } from '@/lib/payments/format'
+
+export type OrderStatus =
+  | 'cart'
+  | 'awaiting_payment'
+  | 'placed'
+  | 'accepted'
+  | 'ready'
+  | 'out_for_delivery'
+  | 'completed'
+  | 'cancelled'
+
+export type ChatStep = 'browsing' | 'quantity' | 'upsell' | 'fulfilment' | 'address' | 'payment' | 'done'
+
+export type Fulfilment = 'delivery' | 'pickup'
+export type PaymentMethod = 'online' | 'cash'
+
+export interface OrderLine {
+  name: string
+  unit_price_minor: number
+  quantity: number
+}
+
+/** Reply ids carry this prefix so the dispatcher knows a tap is ours. */
+export const REPLY_PREFIX = 'ord:'
+
+export const MAX_QUANTITY = 50
+
+/** Lines → subtotal, then the delivery fee when the order is delivered. */
+export function computeTotals(
+  lines: readonly OrderLine[],
+  fulfilment: Fulfilment | null,
+  deliveryFeeMinor: number,
+): { subtotal: number; deliveryFee: number; total: number } {
+  const subtotal = lines.reduce((sum, l) => sum + Number(l.unit_price_minor) * l.quantity, 0)
+  const deliveryFee = fulfilment === 'delivery' ? Math.max(0, deliveryFeeMinor) : 0
+  return { subtotal, deliveryFee, total: subtotal + deliveryFee }
+}
+
+export function itemCount(lines: readonly OrderLine[]): number {
+  return lines.reduce((n, l) => n + l.quantity, 0)
+}
+
+const NUMBER_WORDS: Record<string, number> = {
+  one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10,
+}
+
+/** "2", "2 please", "two", "x3" → the number; anything else → null. */
+export function parseQuantity(text: string): number | null {
+  const s = text.trim().toLowerCase()
+  if (s.startsWith('-')) return null
+  const digits = s.match(/^[^\d-]{0,3}(\d{1,3})\b/)
+  let n: number | null = digits ? Number(digits[1]) : null
+  if (n === null) {
+    const word = s.match(/^([a-z]+)/)?.[1]
+    n = word && NUMBER_WORDS[word] ? NUMBER_WORDS[word] : null
+  }
+  if (n === null || !Number.isInteger(n) || n < 1 || n > MAX_QUANTITY) return null
+  return n
+}
+
+/** Lower-case, strip accents and punctuation, collapse spaces. */
+export function normalizeWords(text: string): string {
+  return text
+    .normalize('NFKD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\s]/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+/** True when the whole message is one of the words that open the menu ("Hi!", "menu please" is not). */
+export function matchesKeyword(text: string, keywords: readonly string[]): boolean {
+  const t = normalizeWords(text)
+  if (!t) return false
+  return keywords.some((k) => normalizeWords(k) === t)
+}
+
+const YES = /^(yes|yeah|yea|yep|yup|ya|sure|ok|okay|alright|add it|add|please do|go ahead|why not|definitely|of course|y)\b/
+const NO = /^(no|nope|nah|no thanks|no thank you|not now|skip|n)\b/
+
+/**
+ * Read a typed answer to a yes/no question, keeping anything after the
+ * yes/no as a kitchen note: "Yes please! And no onions" → yes + "no onions".
+ * `answer` is null when the text is neither.
+ */
+export function parseYesNo(text: string): { answer: boolean | null; note: string } {
+  const raw = text.trim()
+  const words = normalizeWords(raw)
+  let answer: boolean | null = null
+  if (NO.test(words) && !/^no (onion|salt|sugar|ice|pepper|cheese|mayo|sauce|spice)/.test(words)) answer = false
+  else if (YES.test(words)) answer = true
+
+  if (answer === null) return { answer, note: '' }
+
+  // Drop the leading yes/no phrase (and "please", "thanks") from the original text.
+  const note = raw
+    .replace(/^\s*(yes|yeah|yea|yep|yup|ya|sure|ok(ay)?|alright|no thanks|no thank you|nope|nah|no|not now|skip)\b[\s,!.]*/i, '')
+    .replace(/^\s*(please|pls|thanks|thank you)\b[\s,!.]*/i, '')
+    .replace(/^\s*(and|but|also)\b[\s,]*/i, '')
+    .trim()
+  return { answer, note: note.slice(0, 300) }
+}
+
+/** Short order reference shown to customers and on the kitchen board. */
+export function orderRef(orderNumber: number | null): string {
+  return orderNumber ? `#${orderNumber}` : ''
+}
+
+export function cartSummaryText(
+  lines: readonly OrderLine[],
+  currency: string,
+  opts: { fulfilment?: Fulfilment | null; deliveryFeeMinor?: number; note?: string | null } = {},
+): string {
+  const { subtotal, deliveryFee, total } = computeTotals(lines, opts.fulfilment ?? null, opts.deliveryFeeMinor ?? 0)
+  const rows = lines.map((l) => `${l.quantity} x ${l.name}  ${formatMinor(Number(l.unit_price_minor) * l.quantity, currency)}`)
+  const out = [...rows]
+  if (opts.note) out.push(`Note: ${opts.note}`)
+  out.push('')
+  if (deliveryFee > 0) {
+    out.push(`Subtotal: ${formatMinor(subtotal, currency)}`)
+    out.push(`Delivery: ${formatMinor(deliveryFee, currency)}`)
+    out.push(`Total: ${formatMinor(total, currency)}`)
+  } else {
+    out.push(`${opts.fulfilment ? 'Total' : 'Subtotal'}: ${formatMinor(total, currency)}`)
+  }
+  return out.join('\n')
+}
+
+/** What a kitchen action does to an order, and which actions each status allows. */
+export type KitchenAction = 'accept' | 'ready' | 'dispatch' | 'complete' | 'cancel'
+
+export function nextStatus(
+  current: OrderStatus,
+  action: KitchenAction,
+  fulfilment: Fulfilment | null,
+): OrderStatus | null {
+  switch (action) {
+    case 'accept':
+      return current === 'placed' ? 'accepted' : null
+    case 'ready':
+      return current === 'accepted' ? 'ready' : null
+    case 'dispatch':
+      return current === 'ready' && fulfilment === 'delivery' ? 'out_for_delivery' : null
+    case 'complete':
+      if (current === 'out_for_delivery') return 'completed'
+      if (current === 'ready' && fulfilment !== 'delivery') return 'completed'
+      return null
+    case 'cancel':
+      return ['awaiting_payment', 'placed', 'accepted', 'ready', 'out_for_delivery'].includes(current)
+        ? 'cancelled'
+        : null
+  }
+}
+
+/** The WhatsApp message a customer gets when the kitchen moves their order. */
+export function customerUpdateText(
+  status: OrderStatus,
+  o: { order_number: number | null; fulfilment: Fulfilment | null; ready_minutes?: number | null },
+): string | null {
+  const ref = orderRef(o.order_number)
+  switch (status) {
+    case 'accepted':
+      return `👨‍🍳 The kitchen has your order ${ref}! It will be ready in about ${o.ready_minutes ?? 25} min.`
+    case 'ready':
+      return o.fulfilment === 'delivery'
+        ? `🍔 Your order ${ref} is ready! A rider will pick it up shortly.`
+        : `🍔 Your order ${ref} is ready for pickup!`
+    case 'out_for_delivery':
+      return `🛵 Your rider is on the way with order ${ref}!`
+    case 'completed':
+      return o.fulfilment === 'delivery'
+        ? `✅ Delivered. Enjoy your meal!`
+        : `✅ Thanks for picking up order ${ref}. Enjoy your meal!`
+    case 'cancelled':
+      return `We're sorry, order ${ref} has been cancelled. Reply here if you have any questions.`
+    default:
+      return null
+  }
+}
+
+export function reviewRequestText(reviewUrl: string): string {
+  return `How was your food? We'd love a quick review:\n${reviewUrl}`
+}
+
+/** Plain-language status for "Track my order". */
+export function trackingText(o: {
+  status: OrderStatus
+  order_number: number | null
+  fulfilment: Fulfilment | null
+  ready_minutes: number | null
+  accepted_at: string | null
+}, now = Date.now()): string {
+  const ref = orderRef(o.order_number)
+  switch (o.status) {
+    case 'awaiting_payment':
+      return `Order ${ref} is waiting for payment. Use the payment link above to finish it.`
+    case 'placed':
+      return `Order ${ref} has been sent to the kitchen. We'll tell you as soon as they start it.`
+    case 'accepted': {
+      if (o.accepted_at && o.ready_minutes) {
+        const left = Math.round((new Date(o.accepted_at).getTime() + o.ready_minutes * 60_000 - now) / 60_000)
+        if (left > 0) return `👨‍🍳 Order ${ref} is cooking. Ready in about ${left} min.`
+      }
+      return `👨‍🍳 Order ${ref} is cooking and almost ready.`
+    }
+    case 'ready':
+      return o.fulfilment === 'delivery'
+        ? `Order ${ref} is ready and waiting for a rider.`
+        : `Order ${ref} is ready for pickup.`
+    case 'out_for_delivery':
+      return `🛵 Order ${ref} is on the way to you.`
+    case 'completed':
+      return `Order ${ref} was completed. Send "menu" to order again.`
+    case 'cancelled':
+      return `Order ${ref} was cancelled.`
+    default:
+      return `You have no open orders. Send "menu" to start one.`
+  }
+}
+
+/** Trim to Meta's limits without cutting mid-character. */
+export function clip(text: string, max: number): string {
+  const chars = Array.from(text)
+  return chars.length <= max ? text : chars.slice(0, max - 1).join('') + '…'
+}

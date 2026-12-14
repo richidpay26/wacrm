@@ -1,0 +1,249 @@
+/**
+ * End-to-end conversation test for WhatsApp ordering, against a small
+ * in-memory database. Meta sends are recorded instead of made.
+ */
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+type Row = Record<string, unknown>
+const tables: Record<string, Row[]> = {}
+let seq = 0
+
+const DEFAULTS: Record<string, Row> = {
+  orders: {
+    status: 'cart', chat_step: 'browsing', chat_item_id: null, upsell_offered: false, fulfilment: null,
+    address: null, payment_method: null, payment_status: 'unpaid', payment_request_id: null, note: null,
+    subtotal_minor: 0, delivery_fee_minor: 0, total_minor: 0, ready_minutes: null, order_number: null,
+    accepted_at: null,
+  },
+}
+
+function fakeDb() {
+  function from(table: string) {
+    tables[table] ??= []
+    const filters: ((r: Row) => boolean)[] = []
+    let op: 'select' | 'insert' | 'update' | 'delete' = 'select'
+    let patch: Row = {}
+    let inserted: Row[] = []
+    let limit: number | null = null
+    const run = () => {
+      if (op === 'insert') return { data: inserted.map((r) => ({ ...r })), error: null }
+      const matched = tables[table].filter((r) => filters.every((f) => f(r)))
+      if (op === 'update') {
+        matched.forEach((r) => Object.assign(r, patch))
+        return { data: matched.map((r) => ({ ...r })), error: null }
+      }
+      if (op === 'delete') {
+        tables[table] = tables[table].filter((r) => !matched.includes(r))
+        return { data: matched.map((r) => ({ ...r })), error: null }
+      }
+      const sorted = [...matched].sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))
+      // Newest first is what every "latest" query here asks for; list queries don't care.
+      const out = limit === null ? matched : sorted.slice(0, limit)
+      return { data: out.map((r) => ({ ...r })), error: null }
+    }
+    const b: Record<string, unknown> = {
+      select: () => b,
+      eq: (c: string, v: unknown) => (filters.push((r) => r[c] === v), b),
+      neq: (c: string, v: unknown) => (filters.push((r) => r[c] !== v), b),
+      in: (c: string, v: unknown[]) => (filters.push((r) => v.includes(r[c])), b),
+      not: (c: string, _op: string, v: unknown) => (filters.push((r) => (r[c] ?? null) !== v), b),
+      order: () => b,
+      limit: (n: number) => ((limit = n), b),
+      update: (p: Row) => ((op = 'update'), (patch = p), b),
+      delete: () => ((op = 'delete'), b),
+      insert: (v: Row | Row[]) => {
+        op = 'insert'
+        inserted = (Array.isArray(v) ? v : [v]).map((x) => ({
+          id: `00000000-0000-4000-8000-${String(++seq).padStart(12, '0')}`,
+          created_at: new Date(Date.UTC(2026, 0, 1, 0, 0, seq)).toISOString(),
+          ...(DEFAULTS[table] ?? {}),
+          ...x,
+        }))
+        tables[table].push(...inserted)
+        return b
+      },
+      maybeSingle: async () => {
+        const r = run()
+        return { data: r.data[0] ?? null, error: r.error }
+      },
+      single: async () => {
+        const r = run()
+        return { data: r.data[0] ?? null, error: r.data[0] ? null : { message: 'no row' } }
+      },
+      then: (res: (r: ReturnType<typeof run>) => unknown) => Promise.resolve().then(() => res(run())),
+    }
+    return b
+  }
+  return {
+    from,
+    rpc: async (name: string, args: { p_account_id: string }) => {
+      if (name !== 'next_order_number') return { data: null, error: null }
+      const s = tables.ordering_settings.find((r) => r.account_id === args.p_account_id)!
+      s.last_order_number = Number(s.last_order_number ?? 207) + 1
+      return { data: s.last_order_number, error: null }
+    },
+  }
+}
+
+const db = fakeDb()
+const sent: { kind: string; body: string; ids: string[] }[] = []
+
+vi.mock('@/lib/automations/admin-client', () => ({ supabaseAdmin: () => db }))
+vi.mock('@/lib/ai/config', () => ({ loadAiConfig: async () => null }))
+vi.mock('./payment', () => ({
+  onlinePaymentAvailable: async () => false,
+  createOrderPaymentLink: async () => null,
+}))
+vi.mock('@/lib/flows/meta-send', () => ({
+  engineSendText: async (a: { text: string }) => {
+    sent.push({ kind: 'text', body: a.text, ids: [] })
+    return { whatsapp_message_id: 'w' }
+  },
+  engineSendMedia: async (a: { caption?: string }) => {
+    sent.push({ kind: 'image', body: a.caption ?? '', ids: [] })
+    return { whatsapp_message_id: 'w' }
+  },
+  engineSendInteractiveButtons: async (a: { bodyText: string; buttons: { id: string }[] }) => {
+    sent.push({ kind: 'buttons', body: a.bodyText, ids: a.buttons.map((x) => x.id) })
+    return { whatsapp_message_id: 'w' }
+  },
+  engineSendInteractiveList: async (a: { bodyText: string; sections: { rows: { id: string }[] }[] }) => {
+    sent.push({ kind: 'list', body: a.bodyText, ids: a.sections.flatMap((s) => s.rows.map((r) => r.id)) })
+    return { whatsapp_message_id: 'w' }
+  },
+}))
+
+const { dispatchInboundToOrdering } = await import('./chat')
+const { applyKitchenAction } = await import('./kitchen')
+
+const ACCOUNT = 'acc-1'
+const BURGERS = '00000000-0000-4000-8000-0000000000b1'
+const SIDES = '00000000-0000-4000-8000-0000000000b2'
+const BEEF = '00000000-0000-4000-8000-0000000000c1'
+const FRIES = '00000000-0000-4000-8000-0000000000c2'
+const base = { accountId: ACCOUNT, userId: 'owner', contactId: 'contact-1', conversationId: 'conv-1' }
+
+const text = (t: string) => dispatchInboundToOrdering({ ...base, message: { kind: 'text', text: t, meta_message_id: 'm' } })
+const tap = (id: string) =>
+  dispatchInboundToOrdering({ ...base, message: { kind: 'interactive_reply', reply_id: id, reply_title: '', meta_message_id: 'm' } })
+const last = () => sent[sent.length - 1]
+
+beforeEach(() => {
+  for (const k of Object.keys(tables)) delete tables[k]
+  sent.length = 0
+  tables.ordering_settings = [{
+    account_id: ACCOUNT, is_enabled: true, business_name: 'Patty Lane', welcome_text: '',
+    trigger_keywords: ['hi', 'menu'], currency: 'USD', delivery_enabled: true, pickup_enabled: true,
+    delivery_fee_minor: 300, cash_enabled: true, online_enabled: false, upsell_item_id: FRIES,
+    upsell_text: '', review_url: 'https://g.page/r/patty/review', default_ready_minutes: 25, last_order_number: 207,
+  }]
+  tables.menu_categories = [
+    { id: BURGERS, account_id: ACCOUNT, name: 'Burgers', description: 'Beef, chicken', is_active: true },
+    { id: SIDES, account_id: ACCOUNT, name: 'Sides', description: '', is_active: true },
+  ]
+  tables.menu_items = [
+    { id: BEEF, account_id: ACCOUNT, category_id: BURGERS, name: 'Beef Patty Burger', description: 'Cheese, tomato', price_minor: 900, image_url: '/api/media/flow-media/account-acc-1/beef.png', is_active: true },
+    { id: FRIES, account_id: ACCOUNT, category_id: SIDES, name: 'Fries + drink', description: '', price_minor: 600, image_url: null, is_active: true },
+  ]
+  tables.orders = []
+  tables.order_items = []
+  tables.conversations = [{ id: 'conv-1', account_id: ACCOUNT, status: 'open' }]
+})
+
+describe('WhatsApp ordering conversation', () => {
+  it('takes an order from "Hi" to the kitchen and through delivery', async () => {
+    expect(await text('Hi!')).toEqual({ consumed: true })
+    expect(last().body).toContain('Welcome to Patty Lane')
+    expect(last().ids).toEqual(['ord:menu', 'ord:track', 'ord:team'])
+
+    await tap('ord:menu')
+    expect(last().kind).toBe('list')
+    expect(last().ids).toEqual([`ord:cat:${BURGERS}`, `ord:cat:${SIDES}`])
+
+    await tap(`ord:cat:${BURGERS}`)
+    expect(last().ids).toEqual([`ord:item:${BEEF}`, 'ord:menu'])
+
+    await tap(`ord:item:${BEEF}`)
+    expect(sent.at(-2)?.kind).toBe('image')
+    expect(last().ids).toEqual(['ord:qty:1', 'ord:qty:2', 'ord:qty:3'])
+
+    expect(await text('2')).toEqual({ consumed: true })
+    expect(last().body).toContain('2 x Beef Patty Burger  $18.00')
+    expect(last().ids).toEqual(['ord:more', 'ord:checkout', 'ord:clear'])
+
+    await tap('ord:checkout')
+    expect(last().body).toContain('Add Fries + drink for $6.00?')
+    expect(last().ids).toEqual(['ord:up:yes', 'ord:up:no'])
+
+    await text('Yes please! And no onions')
+    expect(sent.some((m) => m.body.includes('Fries + drink added') && m.body.includes('no onions'))).toBe(true)
+    expect(last().body).toBe('Delivery or pickup?')
+    expect(last().ids).toEqual(['ord:ful:delivery', 'ord:ful:pickup'])
+
+    await tap('ord:ful:delivery')
+    expect(last().body).toContain('delivery address')
+
+    await text('12 Park Avenue, Apt 4B')
+    const order = tables.orders[0]
+    expect(order).toMatchObject({
+      status: 'placed', order_number: 208, payment_method: 'cash', fulfilment: 'delivery',
+      address: '12 Park Avenue, Apt 4B', note: 'no onions', subtotal_minor: 2400, delivery_fee_minor: 300, total_minor: 2700,
+    })
+    expect(last().body).toContain('Order #208 confirmed')
+    expect(last().body).toContain('Total: $27.00')
+
+    await text('track')
+    expect(last().body).toContain('#208 has been sent to the kitchen')
+
+    const kitchen = (action: 'accept' | 'ready' | 'dispatch' | 'complete') =>
+      applyKitchenAction(db as never, { accountId: ACCOUNT, orderId: order.id as string, action, readyMinutes: 25, actorUserId: 'agent' })
+
+    await expect(kitchen('accept')).resolves.toEqual({ status: 'accepted' })
+    expect(last().body).toContain('ready in about 25 min')
+    await expect(kitchen('accept')).rejects.toThrow('already moved on')
+    await kitchen('ready')
+    await kitchen('dispatch')
+    expect(last().body).toContain('rider is on the way')
+    await kitchen('complete')
+    expect(sent.at(-2)?.body).toContain('Delivered')
+    expect(last().body).toContain('https://g.page/r/patty/review')
+  })
+
+  it('leaves unrelated messages for the team, Flows and the AI agent', async () => {
+    expect(await text('hi, are you open on Sunday?')).toEqual({ consumed: false })
+    expect(await tap('some_flow_button')).toEqual({ consumed: false })
+    expect(sent).toHaveLength(0)
+  })
+
+  it('does nothing when ordering is switched off', async () => {
+    tables.ordering_settings[0].is_enabled = false
+    expect(await text('menu')).toEqual({ consumed: false })
+    expect(await tap('ord:menu')).toEqual({ consumed: false })
+  })
+
+  it('throws away a basket untouched for over a day', async () => {
+    tables.orders.push({ id: 'stale', account_id: ACCOUNT, contact_id: 'contact-1', conversation_id: 'conv-1', status: 'cart', chat_step: 'browsing', currency: 'USD', updated_at: '2020-01-01T00:00:00Z', created_at: '2020-01-01T00:00:00Z' })
+    tables.order_items.push({ id: 'l1', order_id: 'stale', menu_item_id: BEEF, name: 'Beef Patty Burger', unit_price_minor: 900, quantity: 3 })
+    await tap('ord:checkout')
+    expect(last().body).toBe('Your cart is empty.')
+    expect(tables.orders.find((o) => o.id === 'stale')).toBeUndefined()
+  })
+
+  it('hands the chat to the team on request', async () => {
+    await tap('ord:team')
+    expect(last().body).toContain('Someone from our team')
+    expect(tables.conversations[0].status).toBe('pending')
+  })
+
+  it('offers the last delivery address next time', async () => {
+    tables.orders.push({ id: 'old', account_id: ACCOUNT, contact_id: 'contact-1', conversation_id: 'conv-1', status: 'completed', fulfilment: 'delivery', address: '5 Ring Road', created_at: '2025-12-01T00:00:00Z' })
+    await tap(`ord:item:${FRIES}`)
+    await tap('ord:qty:1')
+    await tap('ord:checkout') // upsell item already in the cart, so it goes straight to delivery or pickup
+    await tap('ord:ful:delivery')
+    expect(last().body).toContain('5 Ring Road')
+    await tap('ord:addr:last')
+    const cart = tables.orders.find((o) => o.id !== 'old')!
+    expect(cart).toMatchObject({ status: 'placed', address: '5 Ring Road', total_minor: 900 })
+  })
+})

@@ -26,6 +26,7 @@ import {
   Workflow,
   X,
   Zap,
+  UtensilsCrossed,
 } from "lucide-react";
 import type { AccountRole } from "@/lib/auth/roles";
 
@@ -110,6 +111,7 @@ const navGroups: { labelKey: string | null; items: NavItem[] }[] = [
   {
     labelKey: "groupSell",
     items: [
+      { href: "/orders", labelKey: "orders", icon: UtensilsCrossed },
       { href: "/pipelines", labelKey: "pipelines", icon: GitBranch },
       { href: "/contacts", labelKey: "contacts", icon: Users },
     ],

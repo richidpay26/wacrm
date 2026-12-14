@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
+import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 
 // Shared metadata for auth pages (login / signup / forgot-password).
@@ -27,7 +28,21 @@ export default async function AuthLayout({ children }: { children: ReactNode }) 
   const t = await getTranslations("AuthAside");
   return (
     <div className="grid min-h-screen lg:grid-cols-[minmax(0,1fr)_minmax(0,34rem)]">
-      <div className="min-w-0">{children}</div>
+      <div className="relative min-w-0 max-lg:[&>div:first-child]:pb-16">
+        {children}
+        {/* The petrol panel (and its credit) is hidden below lg, so the
+            legal links and credit sit under the form instead. */}
+        <p className="absolute inset-x-0 bottom-5 flex flex-wrap justify-center gap-x-4 gap-y-1 px-4 text-xs text-muted-foreground lg:hidden">
+          <Link href="/terms" className="hover:text-foreground">{t("terms")}</Link>
+          <Link href="/privacy" className="hover:text-foreground">{t("privacy")}</Link>
+          <span>
+            {t("credit")}{" "}
+            <a href="https://twstudioz.com" className="underline underline-offset-2 hover:text-foreground">
+              True West Studioz
+            </a>
+          </span>
+        </p>
+      </div>
       <aside className="hidden flex-col justify-between bg-[#0b3c45] p-12 text-[#e6f3f4] lg:flex">
         <p className="flex items-center gap-2.5 text-base font-semibold">
           <span className="flex size-8 items-center justify-center rounded-lg bg-[#e6f3f4] text-sm font-bold text-[#0b3c45]">
@@ -53,11 +68,15 @@ export default async function AuthLayout({ children }: { children: ReactNode }) 
             </div>
           </div>
         </div>
-        <p className="text-xs text-[#a9cdd2]">
+        <p className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-[#a9cdd2]">
+          <Link href="/terms" className="hover:text-[#e6f3f4]">{t("terms")}</Link>
+          <Link href="/privacy" className="hover:text-[#e6f3f4]">{t("privacy")}</Link>
+          <span className="ml-auto">
           {t("credit")}{" "}
           <a href="https://twstudioz.com" className="underline underline-offset-2 hover:text-[#e6f3f4]">
             True West Studioz
           </a>
+          </span>
         </p>
       </aside>
     </div>
