@@ -825,8 +825,13 @@ async function suggestedPhone(ctx: Ctx): Promise<string | null> {
     .eq('id', ctx.contactId)
     .eq('account_id', ctx.accountId)
     .maybeSingle()
-  const phone = (data?.phone as string | undefined) ?? null
-  return phone && /^\d{6,15}$/.test(phone) ? phone : null
+  return phoneDigits(data?.phone)
+}
+
+/** Contacts store numbers as "971501234567" or "+971 50 123 4567": compare digits only. */
+function phoneDigits(raw: unknown): string | null {
+  const digits = typeof raw === 'string' ? raw.replace(/\D/g, '') : ''
+  return /^\d{6,15}$/.test(digits) ? digits : null
 }
 
 async function choosePayment(ctx: Ctx, m: PaymentMethod): Promise<void> {
@@ -990,8 +995,8 @@ async function findRider(ctx: Ctx): Promise<RiderMatch | null> {
     .eq('id', ctx.contactId)
     .eq('account_id', ctx.accountId)
     .maybeSingle()
-  const phone = (contact?.phone as string | undefined) ?? ''
-  if (!/^\d{6,15}$/.test(phone)) return null
+  const phone = phoneDigits(contact?.phone)
+  if (!phone) return null
   const { data } = await ctx.db
     .from('riders')
     .select('id, name, on_duty')

@@ -322,6 +322,20 @@ describe('WhatsApp ordering conversation', () => {
     expect(sent).toHaveLength(0)
   })
 
+  it('offers the WhatsApp number and finds riders when contacts store numbers with a plus', async () => {
+    tables.contacts[0].phone = '+971 50 123 4567'
+    tables.contacts[1].phone = '+233241234567'
+    tables.ordering_settings[0].upsell_item_id = null
+    await tap(`ord:item:${BEEF}`)
+    await tap('ord:qty:1')
+    await tap('ord:checkout')
+    await tap('ord:ful:delivery')
+    await text('12 Park Avenue')
+    expect(last().body).toContain('Should the rider call you on +971501234567?')
+    expect(await riderText('start')).toEqual({ consumed: true })
+    expect(tables.riders[0].on_duty).toBe(true)
+  })
+
   it('lets riders go on and off duty, and only close their own deliveries', async () => {
     expect(await riderText('start')).toEqual({ consumed: true })
     expect(tables.riders[0].on_duty).toBe(true)
