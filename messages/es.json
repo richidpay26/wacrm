@@ -3219,7 +3219,16 @@
       "itemDescPlaceholder": "Queso, tomate, lechuga",
       "available": "Disponible para pedir",
       "cancel": "Cancelar",
-      "save": "Guardar"
+      "save": "Guardar",
+      "choices": "Opciones",
+      "choicesHint": "Deja que el cliente elija una opción, como la proteína. El extra se suma al precio; déjalo vacío si no hay.",
+      "choiceQuestion": "Pregunta",
+      "choiceQuestionPlaceholder": "Elige tu proteína",
+      "choiceNamePlaceholder": "Pollo",
+      "choiceNameAria": "Nombre de la opción {n}",
+      "choiceExtraAria": "Precio extra de la opción {n} en {currency}",
+      "removeChoiceAria": "Quitar opción {n}",
+      "addChoice": "Añadir opción"
     },
     "settings": {
       "readOnly": "Solo los administradores pueden cambiar estos ajustes.",

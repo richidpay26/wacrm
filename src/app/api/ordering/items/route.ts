@@ -4,7 +4,7 @@ import { supabaseAdmin } from '@/lib/automations/admin-client'
 import { parseItem } from '@/lib/ordering/validate'
 
 const MAX_ITEMS = 300
-const ITEM_COLUMNS = 'id, category_id, name, description, price_minor, image_url, sort_order, is_active'
+const ITEM_COLUMNS = 'id, category_id, name, description, price_minor, image_url, options, sort_order, is_active'
 
 /** POST /api/ordering/items — admin+. */
 export async function POST(request: Request) {

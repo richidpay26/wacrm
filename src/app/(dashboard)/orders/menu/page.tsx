@@ -39,9 +39,20 @@ interface Item {
   description: string;
   price_minor: number;
   image_url: string | null;
+  options: { label: string; choices: { name: string; extra_minor: number }[] } | null;
   sort_order: number;
   is_active: boolean;
 }
+
+interface ChoiceDraft {
+  key: number;
+  name: string;
+  extra: string;
+}
+
+/** WhatsApp lists hold 10 rows, and a choice name must fit a 20-character button. */
+const MAX_CHOICES = 10;
+const CHOICE_NAME_MAX = 20;
 
 interface Settings {
   is_enabled: boolean;
@@ -276,6 +287,11 @@ export default function MenuPage() {
                             <div className="min-w-0 flex-1">
                               <p className="font-medium text-foreground">{i.name}</p>
                               {i.description && <p className="truncate text-sm text-muted-foreground">{i.description}</p>}
+                              {i.options && (
+                                <p className="truncate text-xs text-muted-foreground">
+                                  {i.options.choices.map((c) => c.name).join(", ")}
+                                </p>
+                              )}
                             </div>
                             <p className="shrink-0 font-semibold tabular-nums text-foreground">{formatMinor(i.price_minor, currency)}</p>
                             {canEdit && (
@@ -429,9 +445,24 @@ function ItemDialog({
   const [price, setPrice] = useState(value.price_minor ? minorToInput(value.price_minor) : "");
   const [imageUrl, setImageUrl] = useState<string | null>(value.image_url ?? null);
   const [active, setActive] = useState(value.is_active ?? true);
+  const [choiceLabel, setChoiceLabel] = useState(value.options?.label ?? "");
+  const nextKey = useRef(0);
+  const [choices, setChoices] = useState<ChoiceDraft[]>(() =>
+    (value.options?.choices ?? []).map((c) => ({
+      key: nextKey.current++,
+      name: c.name,
+      extra: c.extra_minor ? minorToInput(c.extra_minor) : "",
+    })),
+  );
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
+
+  const addChoice = () =>
+    setChoices((cs) => (cs.length >= MAX_CHOICES ? cs : [...cs, { key: nextKey.current++, name: "", extra: "" }]));
+  const editChoice = (key: number, patch: Partial<ChoiceDraft>) =>
+    setChoices((cs) => cs.map((c) => (c.key === key ? { ...c, ...patch } : c)));
+  const removeChoice = (key: number) => setChoices((cs) => cs.filter((c) => c.key !== key));
 
   async function onFile(file: File | undefined) {
     if (!file) return;
@@ -451,7 +482,11 @@ function ItemDialog({
   async function save() {
     setSaving(true);
     try {
-      const body = { category_id: categoryId, name, description, price, image_url: imageUrl, is_active: active };
+      const filled = choices.filter((c) => c.name.trim());
+      const options = filled.length
+        ? { label: choiceLabel, choices: filled.map((c) => ({ name: c.name, extra: c.extra || "0" })) }
+        : null;
+      const body = { category_id: categoryId, name, description, price, image_url: imageUrl, options, is_active: active };
       if (value.id) await send(`/api/ordering/items/${value.id}`, "PATCH", body);
       else await send("/api/ordering/items", "POST", body);
       await onSaved();
@@ -465,7 +500,7 @@ function ItemDialog({
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="bg-popover text-popover-foreground sm:max-w-lg">
+      <DialogContent className="max-h-[90dvh] overflow-y-auto bg-popover text-popover-foreground sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>{value.id ? t("editItem") : t("newItem")}</DialogTitle>
           <DialogDescription>{t("itemHint")}</DialogDescription>
@@ -538,6 +573,60 @@ function ItemDialog({
             </div>
             <Input id="item-desc" value={description} onChange={(e) => setDescription(e.target.value)} placeholder={t("itemDescPlaceholder")} />
           </div>
+          <fieldset className="space-y-3 rounded-md border border-border p-3">
+            <legend className="px-1 text-sm font-medium text-foreground">{t("choices")}</legend>
+            <p className="text-xs text-muted-foreground">{t("choicesHint")}</p>
+            {choices.length > 0 && (
+              <>
+                <div className="space-y-1.5">
+                  <Label htmlFor="choice-label">{t("choiceQuestion")}</Label>
+                  <Input
+                    id="choice-label"
+                    value={choiceLabel}
+                    maxLength={60}
+                    onChange={(e) => setChoiceLabel(e.target.value)}
+                    placeholder={t("choiceQuestionPlaceholder")}
+                  />
+                </div>
+                <ul className="space-y-2">
+                  {choices.map((c, idx) => (
+                    <li key={c.key} className="flex items-center gap-2">
+                      <Input
+                        value={c.name}
+                        onChange={(e) => editChoice(c.key, { name: e.target.value })}
+                        placeholder={t("choiceNamePlaceholder")}
+                        aria-label={t("choiceNameAria", { n: idx + 1 })}
+                        aria-invalid={Array.from(c.name).length > CHOICE_NAME_MAX}
+                        className="flex-1"
+                      />
+                      <Input
+                        value={c.extra}
+                        inputMode="decimal"
+                        onChange={(e) => editChoice(c.key, { extra: e.target.value })}
+                        placeholder="+0"
+                        aria-label={t("choiceExtraAria", { n: idx + 1, currency })}
+                        className="w-24"
+                      />
+                      <Button
+                        size="icon-sm"
+                        variant="ghost"
+                        onClick={() => removeChoice(c.key)}
+                        aria-label={t("removeChoiceAria", { n: idx + 1 })}
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </Button>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+            {choices.length < MAX_CHOICES && (
+              <Button type="button" size="sm" variant="outline" onClick={addChoice}>
+                <Plus className="h-3.5 w-3.5" />
+                {t("addChoice")}
+              </Button>
+            )}
+          </fieldset>
           <label className="flex items-center justify-between gap-3 rounded-md border border-border p-3">
             <span className="text-sm">{t("available")}</span>
             <Switch checked={active} onCheckedChange={setActive} />

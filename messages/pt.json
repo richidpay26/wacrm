@@ -3219,7 +3219,16 @@
       "itemDescPlaceholder": "Queijo, tomate, alface",
       "available": "Disponível para pedir",
       "cancel": "Cancelar",
-      "save": "Salvar"
+      "save": "Salvar",
+      "choices": "Opções",
+      "choicesHint": "Deixe o cliente escolher uma opção, como a proteína. O extra é somado ao preço; deixe vazio se não houver.",
+      "choiceQuestion": "Pergunta",
+      "choiceQuestionPlaceholder": "Escolha sua proteína",
+      "choiceNamePlaceholder": "Frango",
+      "choiceNameAria": "Nome da opção {n}",
+      "choiceExtraAria": "Preço extra da opção {n} em {currency}",
+      "removeChoiceAria": "Remover opção {n}",
+      "addChoice": "Adicionar opção"
     },
     "settings": {
       "readOnly": "Só administradores podem alterar estas configurações.",

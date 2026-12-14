@@ -3219,7 +3219,16 @@
       "itemDescPlaceholder": "치즈, 토마토, 양상추",
       "available": "주문 가능",
       "cancel": "취소",
-      "save": "저장"
+      "save": "저장",
+      "choices": "선택 옵션",
+      "choicesHint": "고객이 단백질 같은 옵션 하나를 고르게 합니다. 추가 금액은 가격에 더해지며, 없으면 비워 두세요.",
+      "choiceQuestion": "질문",
+      "choiceQuestionPlaceholder": "단백질을 선택하세요",
+      "choiceNamePlaceholder": "치킨",
+      "choiceNameAria": "옵션 {n} 이름",
+      "choiceExtraAria": "옵션 {n} 추가 금액 ({currency})",
+      "removeChoiceAria": "옵션 {n} 삭제",
+      "addChoice": "옵션 추가"
     },
     "settings": {
       "readOnly": "관리자만 이 설정을 바꿀 수 있습니다.",

@@ -10,7 +10,7 @@ let seq = 0
 
 const DEFAULTS: Record<string, Row> = {
   orders: {
-    status: 'cart', chat_step: 'browsing', chat_item_id: null, upsell_offered: false, fulfilment: null,
+    status: 'cart', chat_step: 'browsing', chat_item_id: null, chat_option: null, upsell_offered: false, fulfilment: null,
     address: null, payment_method: null, payment_status: 'unpaid', payment_request_id: null, note: null,
     subtotal_minor: 0, delivery_fee_minor: 0, total_minor: 0, ready_minutes: null, order_number: null,
     accepted_at: null,
@@ -45,6 +45,7 @@ function fakeDb() {
       select: () => b,
       eq: (c: string, v: unknown) => (filters.push((r) => r[c] === v), b),
       neq: (c: string, v: unknown) => (filters.push((r) => r[c] !== v), b),
+      is: (c: string, v: unknown) => (filters.push((r) => (r[c] ?? null) === v), b),
       in: (c: string, v: unknown[]) => (filters.push((r) => v.includes(r[c])), b),
       not: (c: string, _op: string, v: unknown) => (filters.push((r) => (r[c] ?? null) !== v), b),
       order: () => b,
@@ -121,6 +122,15 @@ const BURGERS = '00000000-0000-4000-8000-0000000000b1'
 const SIDES = '00000000-0000-4000-8000-0000000000b2'
 const BEEF = '00000000-0000-4000-8000-0000000000c1'
 const FRIES = '00000000-0000-4000-8000-0000000000c2'
+const WAAKYE = '00000000-0000-4000-8000-0000000000c3'
+const PROTEIN = {
+  label: 'Choose your protein',
+  choices: [
+    { name: 'Chicken', extra_minor: 0 },
+    { name: 'Tilapia', extra_minor: 600 },
+    { name: 'Goat', extra_minor: 800 },
+  ],
+}
 const base = { accountId: ACCOUNT, userId: 'owner', contactId: 'contact-1', conversationId: 'conv-1' }
 
 const text = (t: string) => dispatchInboundToOrdering({ ...base, message: { kind: 'text', text: t, meta_message_id: 'm' } })
@@ -144,6 +154,7 @@ beforeEach(() => {
   tables.menu_items = [
     { id: BEEF, account_id: ACCOUNT, category_id: BURGERS, name: 'Beef Patty Burger', description: 'Cheese, tomato', price_minor: 900, image_url: '/api/media/flow-media/account-acc-1/beef.png', is_active: true },
     { id: FRIES, account_id: ACCOUNT, category_id: SIDES, name: 'Fries + drink', description: '', price_minor: 600, image_url: null, is_active: true },
+    { id: WAAKYE, account_id: ACCOUNT, category_id: BURGERS, name: 'Waakye', description: 'Rice and beans', price_minor: 3800, image_url: null, is_active: true, options: PROTEIN },
   ]
   tables.orders = []
   tables.order_items = []
@@ -161,7 +172,7 @@ describe('WhatsApp ordering conversation', () => {
     expect(last().ids).toEqual([`ord:cat:${BURGERS}`, `ord:cat:${SIDES}`])
 
     await tap(`ord:cat:${BURGERS}`)
-    expect(last().ids).toEqual([`ord:item:${BEEF}`, 'ord:menu'])
+    expect(last().ids).toEqual([`ord:item:${BEEF}`, `ord:item:${WAAKYE}`, 'ord:menu'])
 
     await tap(`ord:item:${BEEF}`)
     expect(sent.at(-2)?.kind).toBe('image')
@@ -245,5 +256,46 @@ describe('WhatsApp ordering conversation', () => {
     await tap('ord:addr:last')
     const cart = tables.orders.find((o) => o.id !== 'old')!
     expect(cart).toMatchObject({ status: 'placed', address: '5 Ring Road', total_minor: 900 })
+  })
+
+  it('asks for the protein first and prices each choice as its own line', async () => {
+    tables.ordering_settings[0].upsell_item_id = null
+    await tap(`ord:item:${WAAKYE}`)
+    expect(last().body).toContain('From $38.00')
+    expect(last().body).toContain('Choose your protein')
+    expect(last().ids).toEqual(['ord:opt:0', 'ord:opt:1', 'ord:opt:2'])
+
+    expect(await text('fish please')).toEqual({ consumed: true }) // not a choice: asked again
+    expect(last().ids).toEqual(['ord:opt:0', 'ord:opt:1', 'ord:opt:2'])
+
+    expect(await text('goat please')).toEqual({ consumed: true })
+    expect(last().body).toContain('Waakye (Goat)')
+    expect(last().ids).toEqual(['ord:qty:1', 'ord:qty:2', 'ord:qty:3'])
+    await text('2')
+    expect(last().body).toContain('2 x Waakye (Goat)  $92.00')
+
+    await tap(`ord:item:${WAAKYE}`)
+    await tap('ord:opt:1')
+    await tap('ord:qty:1')
+    await tap(`ord:item:${WAAKYE}`)
+    await tap('ord:opt:2')
+    await tap('ord:qty:1')
+
+    const lines = tables.order_items.map((l) => [l.name, l.option_name, l.unit_price_minor, l.quantity])
+    expect(lines).toEqual([
+      ['Waakye (Goat)', 'Goat', 4600, 3],
+      ['Waakye (Tilapia)', 'Tilapia', 4400, 1],
+    ])
+    expect(tables.orders[0].subtotal_minor).toBe(4600 * 3 + 4400)
+  })
+
+  it('makes the customer choose again when the picked choice was removed', async () => {
+    await tap(`ord:item:${WAAKYE}`)
+    await tap('ord:opt:1')
+    ;(tables.menu_items[2].options as typeof PROTEIN).choices.splice(1, 1)
+    await tap('ord:qty:1')
+    expect(tables.order_items).toHaveLength(0)
+    expect(last().ids).toEqual(['ord:opt:0', 'ord:opt:1'])
+    expect(tables.orders[0].chat_step).toBe('option')
   })
 })

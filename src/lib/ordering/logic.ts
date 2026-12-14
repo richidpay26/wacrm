@@ -14,7 +14,7 @@ export type OrderStatus =
   | 'completed'
   | 'cancelled'
 
-export type ChatStep = 'browsing' | 'quantity' | 'upsell' | 'fulfilment' | 'address' | 'payment' | 'done'
+export type ChatStep = 'browsing' | 'option' | 'quantity' | 'upsell' | 'fulfilment' | 'address' | 'payment' | 'done'
 
 export type Fulfilment = 'delivery' | 'pickup'
 export type PaymentMethod = 'online' | 'cash'
@@ -228,4 +228,57 @@ export function trackingText(o: {
 export function clip(text: string, max: number): string {
   const chars = Array.from(text)
   return chars.length <= max ? text : chars.slice(0, max - 1).join('') + '…'
+}
+
+/** A choice group on a menu item, e.g. protein. */
+export interface ItemChoice {
+  name: string
+  extra_minor: number
+}
+export interface ItemOptions {
+  label: string
+  choices: ItemChoice[]
+}
+
+export const MAX_CHOICES = 10
+export const CHOICE_NAME_MAX = 20
+
+/** Read menu_items.options defensively; null when the item has no usable choices. */
+export function readOptions(raw: unknown): ItemOptions | null {
+  if (!raw || typeof raw !== 'object') return null
+  const o = raw as { label?: unknown; choices?: unknown }
+  if (!Array.isArray(o.choices)) return null
+  const choices = o.choices
+    .filter((c): c is { name: string; extra_minor?: unknown } => !!c && typeof (c as { name?: unknown }).name === 'string')
+    .map((c) => ({ name: c.name.trim(), extra_minor: Math.max(0, Math.round(Number(c.extra_minor) || 0)) }))
+    .filter((c) => c.name)
+    .slice(0, MAX_CHOICES)
+  if (!choices.length) return null
+  return { label: typeof o.label === 'string' && o.label.trim() ? o.label.trim() : 'Choose one', choices }
+}
+
+/** "goat", "Goat please", "2" (the 2nd choice) → index; null when unclear. */
+export function matchChoice(text: string, choices: readonly ItemChoice[]): number | null {
+  const t = normalizeWords(text)
+  if (!t) return null
+  if (/^\d{1,2}$/.test(t)) {
+    const n = Number(t)
+    return n >= 1 && n <= choices.length ? n - 1 : null
+  }
+  const exact = choices.findIndex((c) => normalizeWords(c.name) === t)
+  if (exact !== -1) return exact
+  const hits = choices
+    .map((c, i) => ({ i, w: normalizeWords(c.name) }))
+    .filter(({ w }) => w && ` ${t} `.includes(` ${w} `))
+  return hits.length === 1 ? hits[0].i : null
+}
+
+/** Name stored on the order line and shown in chat and on the kitchen ticket. */
+export function lineName(itemName: string, option: string | null | undefined): string {
+  return option ? `${itemName} (${option})` : itemName
+}
+
+/** Choice label for buttons and lists: "Tilapia +AED 6.00". */
+export function choiceTitle(c: ItemChoice, currency: string): string {
+  return c.extra_minor > 0 ? `${c.name} +${formatMinor(c.extra_minor, currency)}` : c.name
 }

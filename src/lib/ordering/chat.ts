@@ -29,18 +29,24 @@ import { generateReply } from '@/lib/ai/generate'
 import { logAiUsage } from '@/lib/ai/usage'
 import {
   cartSummaryText,
+  choiceTitle,
   clip,
   computeTotals,
   itemCount,
+  lineName,
+  matchChoice,
   matchesKeyword,
   normalizeWords,
   orderRef,
   parseQuantity,
   parseYesNo,
+  readOptions,
   REPLY_PREFIX,
   trackingText,
   type ChatStep,
   type Fulfilment,
+  type ItemChoice,
+  type ItemOptions,
   type OrderLine,
   type OrderStatus,
   type PaymentMethod,
@@ -77,6 +83,7 @@ interface MenuItemRow {
   price_minor: number
   image_url: string | null
   is_active: boolean
+  options: ItemOptions | null
 }
 
 export interface OrderRow {
@@ -88,6 +95,7 @@ export interface OrderRow {
   status: OrderStatus
   chat_step: ChatStep
   chat_item_id: string | null
+  chat_option: string | null
   upsell_offered: boolean
   fulfilment: Fulfilment | null
   address: string | null
@@ -107,6 +115,7 @@ export interface OrderRow {
 interface LineRow extends OrderLine {
   id: string
   menu_item_id: string | null
+  option_name: string | null
 }
 
 export interface OrderingDispatchInput {
@@ -128,7 +137,7 @@ interface Ctx {
 }
 
 const CART_COLUMNS =
-  'id, account_id, order_number, contact_id, conversation_id, status, chat_step, chat_item_id, upsell_offered, fulfilment, address, payment_method, payment_status, payment_request_id, note, currency, subtotal_minor, delivery_fee_minor, total_minor, ready_minutes, accepted_at, updated_at'
+  'id, account_id, order_number, contact_id, conversation_id, status, chat_step, chat_item_id, chat_option, upsell_offered, fulfilment, address, payment_method, payment_status, payment_request_id, note, currency, subtotal_minor, delivery_fee_minor, total_minor, ready_minutes, accepted_at, updated_at'
 
 export async function loadOrderingSettings(db: Db, accountId: string): Promise<OrderingSettings | null> {
   const { data } = await db.from('ordering_settings').select('*').eq('account_id', accountId).maybeSingle()
@@ -175,11 +184,16 @@ async function handleTap(ctx: Ctx, id: string): Promise<void> {
       return sendCategoryItems(ctx, arg)
     case 'item':
       return sendItem(ctx, arg)
+    case 'opt': {
+      const cart = await findCart(ctx)
+      if (!cart?.chat_item_id) return sendCategories(ctx)
+      return chooseOption(ctx, cart, Number(arg))
+    }
     case 'qty': {
       const cart = await findCart(ctx)
       const n = parseQuantity(arg)
       if (!cart?.chat_item_id || !n) return sendCategories(ctx)
-      return addToCart(ctx, cart, cart.chat_item_id, n)
+      return addToCart(ctx, cart, cart.chat_item_id, n, cart.chat_option)
     }
     case 'checkout': {
       const cart = await findCart(ctx)
@@ -214,10 +228,26 @@ async function handleText(ctx: Ctx, text: string): Promise<boolean> {
 
   if (cart) {
     switch (cart.chat_step) {
+      case 'option': {
+        if (!cart.chat_item_id) break
+        const item = await loadItem(ctx, cart.chat_item_id)
+        if (!item?.options) break
+        const i = matchChoice(trimmed, item.options.choices)
+        if (i !== null) {
+          await chooseOption(ctx, cart, i, item)
+          return true
+        }
+        if (!matchesKeyword(trimmed, ctx.settings.trigger_keywords)) {
+          await say(ctx, `Please pick one: ${item.options.choices.map((c) => c.name).join(', ')}.`)
+          await askOption(ctx, item)
+          return true
+        }
+        break
+      }
       case 'quantity': {
         const n = parseQuantity(trimmed)
         if (n && cart.chat_item_id) {
-          await addToCart(ctx, cart, cart.chat_item_id, n)
+          await addToCart(ctx, cart, cart.chat_item_id, n, cart.chat_option)
           return true
         }
         break
@@ -329,20 +359,20 @@ async function sendCategoryItems(ctx: Ctx, categoryId: string): Promise<void> {
 
   const { data } = await ctx.db
     .from('menu_items')
-    .select('id, name, description, price_minor')
+    .select('id, name, description, price_minor, options')
     .eq('category_id', categoryId)
     .eq('account_id', ctx.accountId)
     .eq('is_active', true)
     .order('sort_order')
     .order('created_at')
     .limit(INTERACTIVE_LIMITS.maxListRowsTotal - 1)
-  const items = (data ?? []) as Pick<MenuItemRow, 'id' | 'name' | 'description' | 'price_minor'>[]
+  const items = (data ?? []) as (Pick<MenuItemRow, 'id' | 'name' | 'description' | 'price_minor'> & { options: unknown })[]
   if (!items.length) {
     await say(ctx, `Nothing in ${cat.name} right now.`)
     return sendCategories(ctx)
   }
   const rows = items.map((i) => {
-    const price = formatMinor(Number(i.price_minor), ctx.settings.currency)
+    const price = priceLabel(Number(i.price_minor), readOptions(i.options), ctx.settings.currency)
     return {
       id: `item:${i.id}`,
       title: i.name,
@@ -361,9 +391,13 @@ async function sendItem(ctx: Ctx, itemId: string): Promise<void> {
     return sendCategories(ctx)
   }
   const cart = await getOrCreateCart(ctx)
-  await updateCart(ctx, cart.id, { chat_step: 'quantity', chat_item_id: item.id })
+  await updateCart(ctx, cart.id, {
+    chat_step: item.options ? 'option' : 'quantity',
+    chat_item_id: item.id,
+    chat_option: null,
+  })
 
-  const price = formatMinor(Number(item.price_minor), ctx.settings.currency)
+  const price = priceLabel(item.price_minor, item.options, ctx.settings.currency)
   const caption = `*${item.name}*  ${price}${item.description ? `\n${item.description}` : ''}`
   if (item.image_url) {
     try {
@@ -373,49 +407,101 @@ async function sendItem(ctx: Ctx, itemId: string): Promise<void> {
       console.warn('[ordering] item photo not sent:', err instanceof Error ? err.message : err)
     }
   }
-  await buttons(
-    ctx,
-    `${item.image_url ? '' : caption + '\n\n'}How many would you like? Tap a number or type one.`,
-    [
-      ['qty:1', '1'],
-      ['qty:2', '2'],
-      ['qty:3', '3'],
-    ],
-  )
+  if (item.options) return askOption(ctx, item, item.image_url ? '' : caption)
+  await askQuantity(ctx, item.image_url ? '' : caption)
 }
 
-async function addToCart(ctx: Ctx, cart: OrderRow, itemId: string, qty: number): Promise<void> {
+/** "AED 38.00", or "From AED 38.00" when a choice costs extra. */
+function priceLabel(base: number, options: ItemOptions | null, currency: string): string {
+  const price = formatMinor(base, currency)
+  return options?.choices.some((c) => c.extra_minor > 0) ? `From ${price}` : price
+}
+
+async function askOption(ctx: Ctx, item: MenuItemRow, lead = ''): Promise<void> {
+  const opts = item.options
+  if (!opts) return askQuantity(ctx, lead)
+  const body = `${lead ? lead + '\n\n' : ''}${opts.label}`
+  const rows = opts.choices.map((c, i) => ({ id: `opt:${i}`, title: choiceTitle(c, ctx.settings.currency) }))
+  if (rows.length <= INTERACTIVE_LIMITS.maxButtons) {
+    return buttons(ctx, body, rows.map((r) => [r.id, r.title]))
+  }
+  // Long choice titles fit better as list rows (24 chars) than as buttons (20).
+  await list(ctx, body, 'Choose', opts.choices.map((c, i) => ({
+    id: `opt:${i}`,
+    title: c.name,
+    description: c.extra_minor > 0 ? `+${formatMinor(c.extra_minor, ctx.settings.currency)}` : undefined,
+  })))
+}
+
+async function chooseOption(ctx: Ctx, cart: OrderRow, index: number, loaded?: MenuItemRow | null): Promise<void> {
+  const item = loaded ?? (cart.chat_item_id ? await loadItem(ctx, cart.chat_item_id) : null)
+  if (!item) return sendCategories(ctx)
+  const choice: ItemChoice | undefined = item.options?.choices[index]
+  if (!choice) return askOption(ctx, item)
+  await updateCart(ctx, cart.id, { chat_step: 'quantity', chat_option: choice.name })
+  await askQuantity(ctx, `${lineName(item.name, choice.name)} 👍`)
+}
+
+async function askQuantity(ctx: Ctx, lead = ''): Promise<void> {
+  await buttons(ctx, `${lead ? lead + '\n\n' : ''}How many would you like? Tap a number or type one.`, [
+    ['qty:1', '1'],
+    ['qty:2', '2'],
+    ['qty:3', '3'],
+  ])
+}
+
+async function addToCart(ctx: Ctx, cart: OrderRow, itemId: string, qty: number, optionName: string | null): Promise<void> {
   const item = await loadItem(ctx, itemId)
   if (!item) {
-    await updateCart(ctx, cart.id, { chat_step: 'browsing', chat_item_id: null })
+    await updateCart(ctx, cart.id, { chat_step: 'browsing', chat_item_id: null, chat_option: null })
     await say(ctx, "Sorry, that item isn't available any more.")
     return sendCategories(ctx)
   }
-  const { data: existing } = await ctx.db
+  // The choice is re-read from the menu: a removed or renamed choice
+  // sends the customer back to pick again rather than using a stale price.
+  let choice: ItemChoice | null = null
+  if (item.options) {
+    choice = item.options.choices.find((c) => c.name === optionName) ?? null
+    if (!choice) {
+      await updateCart(ctx, cart.id, { chat_step: 'option', chat_option: null })
+      return askOption(ctx, item)
+    }
+  }
+  const added = await putLine(ctx, cart.id, item, choice, qty)
+  // Changing the basket after the add-on offer, delivery or payment
+  // questions means those answers are re-confirmed at checkout.
+  const fresh = await recalc(ctx, { ...cart, chat_step: 'browsing', chat_item_id: null, chat_option: null, payment_method: null })
+  await sendCartSummary(ctx, fresh, `Added ${qty} x ${added} 🛒`)
+}
+
+/** Adds qty of one item (with its choice) to the basket, merging with the same line. Returns the line name. */
+async function putLine(ctx: Ctx, orderId: string, item: MenuItemRow, choice: ItemChoice | null, qty: number): Promise<string> {
+  const name = lineName(item.name, choice?.name ?? null)
+  const unit = item.price_minor + (choice?.extra_minor ?? 0)
+  let q = ctx.db
     .from('order_items')
     .select('id, quantity')
-    .eq('order_id', cart.id)
+    .eq('order_id', orderId)
     .eq('menu_item_id', item.id)
-    .maybeSingle()
+  q = choice ? q.eq('option_name', choice.name) : q.is('option_name', null)
+  const { data: existing } = await q.maybeSingle()
   if (existing) {
     await ctx.db
       .from('order_items')
-      .update({ quantity: Math.min(50, existing.quantity + qty), unit_price_minor: item.price_minor, name: item.name })
+      .update({ quantity: Math.min(50, existing.quantity + qty), unit_price_minor: unit, name })
       .eq('id', existing.id)
   } else {
     await ctx.db.from('order_items').insert({
-      order_id: cart.id,
+      order_id: orderId,
       account_id: ctx.accountId,
       menu_item_id: item.id,
-      name: item.name,
-      unit_price_minor: item.price_minor,
+      option_name: choice?.name ?? null,
+      name,
+      unit_price_minor: unit,
       quantity: qty,
     })
   }
-  // Changing the basket after the add-on offer, delivery or payment
-  // questions means those answers are re-confirmed at checkout.
-  const fresh = await recalc(ctx, { ...cart, chat_step: 'browsing', chat_item_id: null, payment_method: null })
-  await sendCartSummary(ctx, fresh, `Added ${qty} x ${item.name} 🛒`)
+  return name
 }
 
 async function sendCartSummary(ctx: Ctx, cart: OrderRow, lead?: string): Promise<void> {
@@ -497,7 +583,7 @@ async function advanceCheckout(ctx: Ctx, cart: OrderRow): Promise<void> {
 async function offerUpsell(ctx: Ctx, cart: OrderRow, item?: MenuItemRow | null): Promise<void> {
   const it = item ?? (ctx.settings.upsell_item_id ? await loadItem(ctx, ctx.settings.upsell_item_id) : null)
   if (!it) return advanceCheckout(ctx, { ...cart, upsell_offered: true })
-  const price = formatMinor(Number(it.price_minor), ctx.settings.currency)
+  const price = formatMinor(it.price_minor + (it.options?.choices[0]?.extra_minor ?? 0), ctx.settings.currency)
   const lines = await loadLines(ctx, cart.id)
   const got = lines.map((l) => `${l.quantity} x ${l.name}`).join(', ')
   const pitch = ctx.settings.upsell_text.trim() || `Add ${it.name} for ${price}?`
@@ -517,16 +603,13 @@ async function answerUpsell(ctx: Ctx, yes: boolean, note: string): Promise<void>
   if (yes && ctx.settings.upsell_item_id) {
     const item = await loadItem(ctx, ctx.settings.upsell_item_id)
     if (item) {
-      const { data: existing } = await ctx.db
-        .from('order_items').select('id').eq('order_id', cart.id).eq('menu_item_id', item.id).maybeSingle()
-      if (!existing) {
-        await ctx.db.from('order_items').insert({
-          order_id: cart.id, account_id: ctx.accountId, menu_item_id: item.id,
-          name: item.name, unit_price_minor: item.price_minor, quantity: 1,
-        })
-      }
+      const lines = await loadLines(ctx, cart.id)
+      // The add-on comes with its first choice (the one the offer was priced at).
+      const name = lines.some((l) => l.menu_item_id === item.id)
+        ? item.name
+        : await putLine(ctx, cart.id, item, item.options?.choices[0] ?? null, 1)
       cart = await recalc(ctx, cart)
-      await say(ctx, `Done ✅ ${item.name} added.${note ? `\nNote for the kitchen: ${note}` : ''}`)
+      await say(ctx, `Done ✅ ${name} added.${note ? `\nNote for the kitchen: ${note}` : ''}`)
     }
   } else if (note) {
     await say(ctx, `No problem. Note for the kitchen: ${note}`)
@@ -589,7 +672,7 @@ async function finalize(ctx: Ctx, cart: OrderRow, lines: LineRow[]): Promise<voi
         .from('orders')
         .update({
           status: 'awaiting_payment', chat_step: 'done', order_number: orderNumber,
-          payment_method: 'online', payment_request_id: link.id, chat_item_id: null,
+          payment_method: 'online', payment_request_id: link.id, chat_item_id: null, chat_option: null,
         })
         .eq('id', cart.id)
         .eq('status', 'cart')
@@ -612,7 +695,7 @@ async function finalize(ctx: Ctx, cart: OrderRow, lines: LineRow[]): Promise<voi
     .from('orders')
     .update({
       status: 'placed', chat_step: 'done', order_number: orderNumber, payment_method: 'cash',
-      placed_at: now, chat_item_id: null,
+      placed_at: now, chat_item_id: null, chat_option: null,
     })
     .eq('id', cart.id)
     .eq('status', 'cart')
@@ -743,7 +826,7 @@ async function updateCart(ctx: Ctx, id: string, patch: Partial<OrderRow>): Promi
 async function loadLines(ctx: Ctx, orderId: string): Promise<LineRow[]> {
   const { data } = await ctx.db
     .from('order_items')
-    .select('id, menu_item_id, name, unit_price_minor, quantity')
+    .select('id, menu_item_id, option_name, name, unit_price_minor, quantity')
     .eq('order_id', orderId)
     .order('created_at')
   return ((data ?? []) as LineRow[]).map((l) => ({ ...l, unit_price_minor: Number(l.unit_price_minor) }))
@@ -766,6 +849,7 @@ async function recalc(ctx: Ctx, cart: OrderRow): Promise<OrderRow> {
     fulfilment: next.fulfilment,
     chat_step: next.chat_step,
     chat_item_id: next.chat_item_id,
+    chat_option: next.chat_option,
     payment_method: next.payment_method,
   })
   return next
@@ -775,12 +859,14 @@ async function loadItem(ctx: Ctx, itemId: string): Promise<MenuItemRow | null> {
   if (!/^[0-9a-f-]{36}$/i.test(itemId)) return null
   const { data } = await ctx.db
     .from('menu_items')
-    .select('id, category_id, name, description, price_minor, image_url, is_active')
+    .select('id, category_id, name, description, price_minor, image_url, is_active, options')
     .eq('id', itemId)
     .eq('account_id', ctx.accountId)
     .eq('is_active', true)
     .maybeSingle()
-  return data ? { ...(data as MenuItemRow), price_minor: Number((data as MenuItemRow).price_minor) } : null
+  if (!data) return null
+  const row = data as Omit<MenuItemRow, 'options'> & { options: unknown }
+  return { ...row, price_minor: Number(row.price_minor), options: readOptions(row.options) }
 }
 
 async function lastAddress(ctx: Ctx): Promise<string | null> {

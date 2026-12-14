@@ -3,6 +3,7 @@
  * Each returns either a clean patch to write or a message to show.
  */
 import { toMinorUnits } from '@/lib/payments/format'
+import { CHOICE_NAME_MAX, MAX_CHOICES, type ItemOptions } from './logic'
 
 type Result<T> = { ok: true; value: T } | { ok: false; error: string }
 
@@ -53,8 +54,38 @@ export interface ItemInput {
   description: string
   price_minor: number
   image_url: string | null
+  options: ItemOptions | null
   sort_order: number
   is_active: boolean
+}
+
+/** Choices like "Choose your protein: Chicken, Tilapia +6, Goat +8". null clears them. */
+export function parseOptions(v: unknown): Result<ItemOptions | null> {
+  if (v === null || v === undefined || v === '') return { ok: true, value: null }
+  if (typeof v !== 'object') return { ok: false, error: 'Set the choices again.' }
+  const o = v as { label?: unknown; choices?: unknown }
+  const raw = Array.isArray(o.choices) ? o.choices : []
+  const choices: ItemOptions['choices'] = []
+  const seen = new Set<string>()
+  for (const c of raw) {
+    const name = str((c as { name?: unknown } | null)?.name)
+    if (!name) continue
+    if (Array.from(name).length > CHOICE_NAME_MAX) {
+      return { ok: false, error: `Choice names can be ${CHOICE_NAME_MAX} characters at most.` }
+    }
+    const key = name.toLowerCase()
+    if (seen.has(key)) return { ok: false, error: `"${name}" is listed twice.` }
+    seen.add(key)
+    const extra = money((c as { extra?: unknown }).extra, true)
+    if (extra === null) return { ok: false, error: `Enter the extra price for ${name}, e.g. 6 or 0.` }
+    choices.push({ name, extra_minor: extra })
+  }
+  if (!choices.length) return { ok: true, value: null }
+  if (choices.length < 2) return { ok: false, error: 'Add at least two choices, or remove the choice.' }
+  if (choices.length > MAX_CHOICES) return { ok: false, error: `Up to ${MAX_CHOICES} choices (a WhatsApp limit).` }
+  const label = str(o.label) || 'Choose one'
+  if (Array.from(label).length > 60) return { ok: false, error: 'The choice question can be 60 characters at most.' }
+  return { ok: true, value: { label, choices } }
 }
 
 export function parseItem(body: Record<string, unknown>, partial = false): Result<Partial<ItemInput>> {
@@ -86,6 +117,11 @@ export function parseItem(body: Record<string, unknown>, partial = false): Resul
       return { ok: false, error: 'Upload the photo again.' }
     }
     out.image_url = u || null
+  }
+  if ('options' in body) {
+    const o = parseOptions(body.options)
+    if (!o.ok) return o
+    out.options = o.value
   }
   if ('sort_order' in body) out.sort_order = Math.max(0, Math.min(10_000, Math.round(Number(body.sort_order)) || 0))
   if ('is_active' in body) out.is_active = body.is_active !== false

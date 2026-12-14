@@ -3,14 +3,18 @@ import {
   cartSummaryText,
   clip,
   computeTotals,
+  choiceTitle,
   customerUpdateText,
+  lineName,
+  matchChoice,
   matchesKeyword,
   nextStatus,
   parseQuantity,
   parseYesNo,
+  readOptions,
   trackingText,
 } from './logic'
-import { parseItem, parseSettings } from './validate'
+import { parseItem, parseOptions, parseSettings } from './validate'
 
 const burger = { name: 'Beef Patty Burger', unit_price_minor: 900, quantity: 2 }
 const fries = { name: 'Fries + drink', unit_price_minor: 600, quantity: 1 }
@@ -139,5 +143,58 @@ describe('validation', () => {
     expect(parseSettings({ ...base, delivery_enabled: false }).ok).toBe(false)
     expect(parseSettings({ ...base, cash_enabled: false }).ok).toBe(false)
     expect(parseSettings({ ...base, review_url: 'http://insecure' }).ok).toBe(false)
+  })
+})
+
+describe('item choices', () => {
+  const protein = [
+    { name: 'Chicken', extra_minor: 0 },
+    { name: 'Tilapia', extra_minor: 600 },
+    { name: 'Goat', extra_minor: 800 },
+  ]
+
+  it.each([
+    ['Goat', 2],
+    ['goat please', 2],
+    ['I want the tilapia', 1],
+    ['3', 2],
+    ['1', 0],
+    ['4', null],
+    ['fish', null],
+    ['chicken or goat', null],
+    ['', null],
+  ])('matchChoice(%j) → %j', (text, want) => {
+    expect(matchChoice(text, protein)).toBe(want)
+  })
+
+  it('reads stored options defensively', () => {
+    expect(readOptions(null)).toBeNull()
+    expect(readOptions({ choices: [] })).toBeNull()
+    expect(readOptions({ choices: [{ name: ' Goat ', extra_minor: '800' }, { nope: 1 }] })).toEqual({
+      label: 'Choose one',
+      choices: [{ name: 'Goat', extra_minor: 800 }],
+    })
+    expect(readOptions({ label: 'Protein', choices: [{ name: 'Fish', extra_minor: -5 }] })?.choices[0].extra_minor).toBe(0)
+  })
+
+  it('names lines and buttons', () => {
+    expect(lineName('Waakye', 'Tilapia')).toBe('Waakye (Tilapia)')
+    expect(lineName('Waakye', null)).toBe('Waakye')
+    expect(choiceTitle(protein[1], 'USD')).toBe('Tilapia +$6.00')
+    expect(choiceTitle(protein[0], 'USD')).toBe('Chicken')
+  })
+
+  it('validates choices from the menu editor', () => {
+    expect(parseOptions(null)).toEqual({ ok: true, value: null })
+    expect(parseOptions({ label: '', choices: [{ name: '', extra: '' }] })).toEqual({ ok: true, value: null })
+    expect(parseOptions({ label: 'Choose your protein', choices: [{ name: 'Chicken', extra: '' }, { name: 'Goat', extra: '8' }] })).toEqual({
+      ok: true,
+      value: { label: 'Choose your protein', choices: [{ name: 'Chicken', extra_minor: 0 }, { name: 'Goat', extra_minor: 800 }] },
+    })
+    expect(parseOptions({ choices: [{ name: 'Goat', extra: '' }] }).ok).toBe(false)
+    expect(parseOptions({ choices: [{ name: 'Goat' }, { name: 'goat' }] }).ok).toBe(false)
+    expect(parseOptions({ choices: [{ name: 'A very long choice name' }, { name: 'B' }] }).ok).toBe(false)
+    expect(parseOptions({ choices: [{ name: 'A', extra: 'abc' }, { name: 'B' }] }).ok).toBe(false)
+    expect(parseItem({ options: null }, true)).toEqual({ ok: true, value: { options: null } })
   })
 })

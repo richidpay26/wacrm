@@ -3219,7 +3219,16 @@
       "itemDescPlaceholder": "Cheese, tomato, lettuce",
       "available": "Available to order",
       "cancel": "Cancel",
-      "save": "Save"
+      "save": "Save",
+      "choices": "Choices",
+      "choicesHint": "Let customers pick one option, like a protein. The extra is added to the price; leave it blank when there is none.",
+      "choiceQuestion": "Question",
+      "choiceQuestionPlaceholder": "Choose your protein",
+      "choiceNamePlaceholder": "Chicken",
+      "choiceNameAria": "Choice {n} name",
+      "choiceExtraAria": "Choice {n} extra price in {currency}",
+      "removeChoiceAria": "Remove choice {n}",
+      "addChoice": "Add choice"
     },
     "settings": {
       "readOnly": "Only admins can change these settings.",

@@ -3,7 +3,7 @@ import { requireRole, toErrorResponse } from '@/lib/auth/account'
 import { supabaseAdmin } from '@/lib/automations/admin-client'
 import { isUuid, parseItem } from '@/lib/ordering/validate'
 
-const ITEM_COLUMNS = 'id, category_id, name, description, price_minor, image_url, sort_order, is_active'
+const ITEM_COLUMNS = 'id, category_id, name, description, price_minor, image_url, options, sort_order, is_active'
 
 /** PATCH /api/ordering/items/:id — admin+. */
 export async function PATCH(request: Request, context: { params: Promise<{ id: string }> }) {
