@@ -13,6 +13,7 @@ import { Textarea } from "@/components/ui/textarea";
 import Link from "next/link";
 import { send } from "@/components/bookings/shared";
 import { formatMinor } from "@/lib/payments/format";
+import { reminderTemplate } from "@/lib/bookings/reminder-template";
 
 const DAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const;
 type Day = (typeof DAYS)[number];
@@ -119,6 +120,7 @@ function SettingsForm({ initial, payments }: { initial: Settings; payments: Paym
   const [keywords, setKeywords] = useState(initial.trigger_keywords.join(", "));
   const [week, setWeek] = useState(() => toWeek(initial.opening_hours));
   const [saving, setSaving] = useState(false);
+  const [creating, setCreating] = useState(false);
   const [fixed, setFixed] = useState(initial.deposit_fixed_minor > 0 ? (initial.deposit_fixed_minor / 100).toFixed(2) : "");
   const tzList = useMemo(() => zones(initial.timezone), [initial.timezone]);
   const set = <K extends keyof Settings>(k: K, v: Settings[K]) => setS((p) => ({ ...p, [k]: v }));
@@ -128,11 +130,12 @@ function SettingsForm({ initial, payments }: { initial: Settings; payments: Paym
   const minutesLabel = (m: number) =>
     m === 0 ? t("noNotice") : m < 60 ? t("minutesN", { n: m }) : m % 1440 === 0 ? t("daysN", { n: m / 1440 }) : t("hoursN", { n: m / 60 });
 
-  async function save() {
+  async function save(extra: Partial<Settings> = {}, quiet = false) {
     setSaving(true);
     try {
       const json = await send("/api/bookings/settings", "PUT", {
         ...s,
+        ...extra,
         trigger_keywords: keywords.split(","),
         deposit_fixed: fixed,
         opening_hours: Object.fromEntries(DAYS.map((d) => [d, week[d].open ? [[week[d].from, week[d].to]] : []])),
@@ -141,11 +144,38 @@ function SettingsForm({ initial, payments }: { initial: Settings; payments: Paym
       setWeek(toWeek(json.data.opening_hours));
       setKeywords(json.data.trigger_keywords.join(", "));
       setFixed(json.data.deposit_fixed_minor > 0 ? (json.data.deposit_fixed_minor / 100).toFixed(2) : "");
-      toast.success(t("saved"));
+      if (!quiet) toast.success(t("saved"));
+      return true;
+    } catch (e) {
+      toast.error((e as Error).message);
+      return false;
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  // Sends the ready-made reminder template to WhatsApp for approval, then
+  // saves its name here. A template that already exists is simply used.
+  async function createTemplate() {
+    setCreating(true);
+    try {
+      const tpl = reminderTemplate(locale);
+      const res = await fetch("/api/whatsapp/templates/submit", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(tpl),
+      });
+      if (!res.ok && res.status !== 409) {
+        const data = await res.json().catch(() => null);
+        throw new Error(data?.error || t("templateCreateFailed"));
+      }
+      if (await save({ reminder_template: tpl.name, reminder_language: tpl.language }, true)) {
+        toast.success(t("templateCreated"));
+      }
     } catch (e) {
       toast.error((e as Error).message);
     } finally {
-      setSaving(false);
+      setCreating(false);
     }
   }
 
@@ -324,10 +354,19 @@ function SettingsForm({ initial, payments }: { initial: Settings; payments: Paym
           </div>
         </div>
         <p className="text-xs text-muted-foreground">{t("remindersHint")}</p>
+        {canEdit && !s.reminder_template && (
+          <div className="space-y-1.5">
+            <Button type="button" variant="outline" onClick={createTemplate} disabled={creating || saving}>
+              {creating && <Loader2 className="h-4 w-4 animate-spin" />}
+              {t("templateCreate")}
+            </Button>
+            <p className="text-xs text-muted-foreground">{t("templateCreateHint")}</p>
+          </div>
+        )}
       </section>
 
       {canEdit && (
-        <Button onClick={save} disabled={saving}>
+        <Button onClick={() => save()} disabled={saving || creating}>
           {saving && <Loader2 className="h-4 w-4 animate-spin" />}
           {t("save")}
         </Button>

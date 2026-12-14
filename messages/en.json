@@ -3826,7 +3826,11 @@
       "depositFixedHint": "Free services need no deposit, and the deposit is never more than the service price.",
       "depositHold": "Hold the time while they pay",
       "depositHoldHint": "The customer gets a payment link. If they have not paid by then, the time is released for others.",
-      "depositExample": "Example: a {price} service needs a {amount} deposit to be booked."
+      "depositExample": "Example: a {price} service needs a {amount} deposit to be booked.",
+      "templateCreate": "Create the reminder template",
+      "templateCreateHint": "Sends a ready-made reminder to WhatsApp for approval and saves its name here. Approval usually takes a few minutes; check it under Settings, Templates.",
+      "templateCreated": "Reminder template sent for approval and saved.",
+      "templateCreateFailed": "Could not create the template. Check that WhatsApp is connected."
     },
     "staff": {
       "title": "Staff and rooms",

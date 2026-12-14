@@ -3826,7 +3826,11 @@
       "depositFixedHint": "Serviços gratuitos não precisam de sinal, e o sinal nunca passa do preço do serviço.",
       "depositHold": "Reservar o horário enquanto pagam",
       "depositHoldHint": "O cliente recebe um link de pagamento. Se não pagar até lá, o horário fica livre para outros.",
-      "depositExample": "Exemplo: um serviço de {price} precisa de um sinal de {amount} para ser marcado."
+      "depositExample": "Exemplo: um serviço de {price} precisa de um sinal de {amount} para ser marcado.",
+      "templateCreate": "Criar o modelo de lembrete",
+      "templateCreateHint": "Envia um lembrete pronto ao WhatsApp para aprovação e guarda aqui o nome. A aprovação costuma levar alguns minutos; confira em Configurações, Modelos.",
+      "templateCreated": "Modelo de lembrete enviado para aprovação e guardado.",
+      "templateCreateFailed": "Não foi possível criar o modelo. Verifique se o WhatsApp está ligado."
     },
     "staff": {
       "title": "Equipe e salas",

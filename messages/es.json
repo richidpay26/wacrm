@@ -3826,7 +3826,11 @@
       "depositFixedHint": "Los servicios gratuitos no necesitan depósito, y el depósito nunca supera el precio del servicio.",
       "depositHold": "Reservar la hora mientras pagan",
       "depositHoldHint": "El cliente recibe un enlace de pago. Si no ha pagado en ese tiempo, la hora queda libre para otros.",
-      "depositExample": "Ejemplo: un servicio de {price} necesita un depósito de {amount} para reservarse."
+      "depositExample": "Ejemplo: un servicio de {price} necesita un depósito de {amount} para reservarse.",
+      "templateCreate": "Crear la plantilla de recordatorio",
+      "templateCreateHint": "Envía un recordatorio listo a WhatsApp para su aprobación y guarda aquí su nombre. La aprobación suele tardar unos minutos; revísala en Ajustes, Plantillas.",
+      "templateCreated": "Plantilla de recordatorio enviada para aprobación y guardada.",
+      "templateCreateFailed": "No se pudo crear la plantilla. Comprueba que WhatsApp esté conectado."
     },
     "staff": {
       "title": "Personal y salas",
