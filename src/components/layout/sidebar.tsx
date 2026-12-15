@@ -158,6 +158,40 @@ function orderingNavGroups(preset: BusinessPreset): NavGroup[] {
   ];
 }
 
+/**
+ * The platform owner's own ordering business: the ordering menu plus
+ * every CRM tool (dashboard, pipelines, broadcasts, automations, flows,
+ * AI agents). Other businesses keep the short menu above.
+ */
+function orderingNavGroupsFull(preset: BusinessPreset): NavGroup[] {
+  const ordersIcon = preset.vocab === "restaurant" ? UtensilsCrossed : ShoppingBag;
+  return [
+    {
+      labelKey: null,
+      items: [
+        { href: "/orders/overview", labelKey: "overview", icon: ChartColumn },
+        { href: "/dashboard", labelKey: "dashboard", icon: LayoutDashboard },
+      ],
+    },
+    { labelKey: "groupOrders", items: [{ href: "/orders", labelKey: "orders", icon: ordersIcon }] },
+    {
+      labelKey: "groupTalk",
+      items: [
+        { href: "/inbox", labelKey: "inbox", icon: MessageSquare },
+        { href: "/notifications", labelKey: "notifications", icon: Bell },
+      ],
+    },
+    {
+      labelKey: "groupSell",
+      items: [
+        { href: "/pipelines", labelKey: "pipelines", icon: GitBranch },
+        { href: "/contacts", labelKey: "contacts", icon: Users },
+      ],
+    },
+    navGroups[navGroups.length - 1],
+  ];
+}
+
 /** Full CRM menu; a booking business gets Bookings where Orders would be. */
 function crmNavGroups(preset: BusinessPreset): NavGroup[] {
   if (!preset.bookings) return navGroups;
@@ -199,7 +233,11 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
   const plan = useAccountPlan();
   const preset = presetFor(plan?.business_type);
   const orderingFirst = !!plan && preset.ordering;
-  const groups = orderingFirst ? orderingNavGroups(preset) : crmNavGroups(preset);
+  const groups = orderingFirst
+    ? plan?.is_platform_admin
+      ? orderingNavGroupsFull(preset)
+      : orderingNavGroups(preset)
+    : crmNavGroups(preset);
   const homeHref = orderingFirst ? "/orders/overview" : "/dashboard";
   const bottomItems = plan?.is_platform_admin
     ? [{ href: "/platform", labelKey: "platform", icon: Building2 }, ...bottomNavItems]
