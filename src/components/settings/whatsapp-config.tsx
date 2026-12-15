@@ -544,13 +544,21 @@ export function WhatsAppConfig() {
     </div>
   );
 
+  // A business that has not connected yet and can use one-click connect
+  // sees only the Connect card: the status box, Save/Test buttons and the
+  // manual setup guide belong to the manual path and appear with it.
+  const oneClickOnly = esEnabled && !config && !showManual;
+  // The step-by-step Meta app guide only helps people entering their own
+  // credentials, never a number connected with one click.
+  const showGuide = !oneClickOnly && config?.connected_via !== 'embedded_signup';
+
   return (
     <section className="animate-in fade-in-50 duration-200">
       <SettingsPanelHead
         title={t("title")}
         description={t("description")}
       />
-      <div className="grid gap-6 lg:grid-cols-[1fr_380px]">
+      <div className={showGuide ? "grid gap-6 lg:grid-cols-[1fr_380px]" : "grid gap-6"}>
       {/* Main config form */}
       <div className="space-y-6">
         {/* Corrupted-token reset banner */}
@@ -605,6 +613,7 @@ export function WhatsAppConfig() {
         )}
 
         {/* Connection Status */}
+        {!oneClickOnly && (
         <Alert className="bg-card border-border">
           <div className="flex items-center gap-2">
             {connectionStatus === 'connected' ? (
@@ -640,6 +649,7 @@ export function WhatsAppConfig() {
           )}
           {connectionStatus !== 'connected' && statusMeta && renderMetaDetails(statusMeta)}
         </Alert>
+        )}
 
         {/* Registration Status — the "is it actually live?" check.
             Credentials being valid is necessary but not sufficient;
@@ -945,6 +955,7 @@ export function WhatsAppConfig() {
         )}
 
         {/* Action Buttons */}
+        {!oneClickOnly && (
         <div className="flex flex-wrap gap-3">
           <Button
             onClick={handleSave}
@@ -999,9 +1010,11 @@ export function WhatsAppConfig() {
             </Button>
           )}
         </div>
+        )}
       </div>
 
       {/* Setup Instructions Sidebar */}
+      {showGuide && (
       <div>
         <Card>
           <CardHeader>
@@ -1095,6 +1108,7 @@ export function WhatsAppConfig() {
           </CardContent>
         </Card>
       </div>
+      )}
     </div>
     </section>
   );
