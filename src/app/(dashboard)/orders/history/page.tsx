@@ -22,7 +22,7 @@ interface HistoryOrder {
   location_lat: number | null;
   location_lng: number | null;
   contact_phone: string | null;
-  payment_method: "online" | "cash" | null;
+  payment_method: "online" | "cash" | "transfer" | null;
   payment_status: "unpaid" | "paid";
   note: string | null;
   currency: string;
@@ -259,8 +259,8 @@ export default function OrderHistoryPage() {
                     <div className="flex justify-between text-muted-foreground">
                       <dt>{t("payment")}</dt>
                       <dd>
-                        {open.payment_method === "online" ? t("paidOnline") : t("cash")}
-                        {open.payment_method !== "online" && open.cash_settled_at ? `, ${t("handedIn")}` : ""}
+                        {open.payment_method === "online" ? t("paidOnline") : open.payment_method === "transfer" ? t("bankTransfer") : t("cash")}
+                        {open.payment_method === "cash" && open.cash_settled_at ? `, ${t("handedIn")}` : ""}
                       </dd>
                     </div>
                   </dl>

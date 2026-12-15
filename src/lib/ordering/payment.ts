@@ -9,7 +9,9 @@ import crypto from 'node:crypto'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { createCheckout, GatewayError, loadGateway } from '@/lib/payments/gateway'
 import { engineSendText } from '@/lib/flows/meta-send'
+import { formatMinor } from '@/lib/payments/format'
 import { orderRef } from './logic'
+import { loadOrderingVocab } from './vocab'
 import { sendWhatsAppReceipt } from './print-data'
 
 export async function onlinePaymentAvailable(db: SupabaseClient, accountId: string, currency: string): Promise<boolean> {
@@ -135,22 +137,170 @@ export async function onOrderPaymentReceived(
       return
     }
     if (p.conversation_id && systemUser) {
-      await engineSendText({
-        accountId: p.account_id,
-        userId: systemUser,
-        conversationId: p.conversation_id,
-        contactId: p.contact_id,
-        text: `🧾 Order ${orderRef(order.order_number as number | null)} is confirmed and has gone to the kitchen. We'll message you when they start it.`,
-      }).catch((err) => console.warn('[ordering] paid confirmation not sent:', err instanceof Error ? err.message : err))
-      await sendWhatsAppReceipt(db, {
+      await announceOrderPaid(db, {
         accountId: p.account_id,
         orderId: order.id as string,
+        orderNumber: order.order_number as number | null,
         userId: systemUser,
         conversationId: p.conversation_id,
         contactId: p.contact_id,
-      })
+      }).catch((err) => console.warn('[ordering] paid confirmation not sent:', err instanceof Error ? err.message : err))
     }
   } catch (err) {
     console.error('[ordering] onOrderPaymentReceived failed:', err)
   }
+}
+
+/** "Order confirmed" and the receipt, after a payment lands. Throws when WhatsApp refuses the message. */
+async function announceOrderPaid(
+  db: SupabaseClient,
+  a: { accountId: string; orderId: string; orderNumber: number | null; userId: string; conversationId: string; contactId: string },
+): Promise<void> {
+  const { team } = await loadOrderingVocab(db, a.accountId)
+  await engineSendText({
+    accountId: a.accountId,
+    userId: a.userId,
+    conversationId: a.conversationId,
+    contactId: a.contactId,
+    text: `🧾 Payment received. Order ${orderRef(a.orderNumber)} is confirmed and has gone to ${team}. We'll message you when they start it.`,
+  })
+  await sendWhatsAppReceipt(db, {
+    accountId: a.accountId,
+    orderId: a.orderId,
+    userId: a.userId,
+    conversationId: a.conversationId,
+    contactId: a.contactId,
+  })
+}
+
+export class OrderPaymentError extends Error {
+  constructor(
+    message: string,
+    public status = 400,
+  ) {
+    super(message)
+  }
+}
+
+const WINDOW_WARNING = "The customer wasn't messaged. Their 24-hour reply window may have closed: open the chat to reach them."
+
+interface WaitingOrder {
+  id: string
+  order_number: number | null
+  status: string
+  payment_method: string | null
+  payment_request_id: string | null
+  total_minor: number
+  currency: string
+  contact_id: string
+  conversation_id: string | null
+}
+
+async function waitingOrder(db: SupabaseClient, accountId: string, orderId: string): Promise<WaitingOrder> {
+  const { data } = await db
+    .from('orders')
+    .select('id, order_number, status, payment_method, payment_request_id, total_minor, currency, contact_id, conversation_id')
+    .eq('id', orderId)
+    .eq('account_id', accountId)
+    .maybeSingle()
+  if (!data) throw new OrderPaymentError('Order not found.', 404)
+  if (data.status !== 'awaiting_payment') throw new OrderPaymentError('This order is no longer waiting for payment. Refresh to see it.', 409)
+  return data as WaitingOrder
+}
+
+/**
+ * The team sends the card link for an order the customer chose to pay by
+ * card. A second tap sends the same link again while it is unpaid.
+ */
+export async function sendOrderCardLink(
+  db: SupabaseClient,
+  a: { accountId: string; orderId: string; userId: string },
+): Promise<{ id: string; warning?: string }> {
+  const o = await waitingOrder(db, a.accountId, a.orderId)
+  if (o.payment_method !== 'online') throw new OrderPaymentError('This order is not set to pay by card.', 409)
+  if (!o.conversation_id) throw new OrderPaymentError('This order has no WhatsApp chat to send the link to.', 409)
+  const ref = orderRef(o.order_number)
+
+  let url: string | null = null
+  if (o.payment_request_id) {
+    const { data: req } = await db
+      .from('payment_requests')
+      .select('authorization_url, status')
+      .eq('id', o.payment_request_id)
+      .eq('account_id', a.accountId)
+      .maybeSingle()
+    if (req?.status === 'pending') url = String(req.authorization_url)
+  }
+  if (!url) {
+    const link = await createOrderPaymentLink(db, {
+      accountId: a.accountId,
+      contactId: o.contact_id,
+      conversationId: o.conversation_id,
+      createdBy: a.userId,
+      amountMinor: Number(o.total_minor),
+      currency: o.currency,
+      description: `Order ${ref}`.trim(),
+    })
+    if (!link) {
+      throw new OrderPaymentError(
+        'No card link could be made. Check Settings, Payments: the gateway must be connected and use this currency.',
+        409,
+      )
+    }
+    const { data: moved } = await db
+      .from('orders')
+      .update({ payment_request_id: link.id })
+      .eq('id', o.id)
+      .eq('status', 'awaiting_payment')
+      .select('id')
+    if (!moved?.length) throw new OrderPaymentError('This order is no longer waiting for payment. Refresh to see it.', 409)
+    url = link.url
+  }
+
+  try {
+    await engineSendText({
+      accountId: a.accountId,
+      userId: a.userId,
+      conversationId: o.conversation_id,
+      contactId: o.contact_id,
+      text: `💳 Here is your secure payment link for Order ${ref} (${formatMinor(Number(o.total_minor), o.currency)}):\n${url}\n\nYour order is confirmed as soon as the payment is through.`,
+    })
+  } catch (err) {
+    console.warn('[ordering] card link not sent:', err instanceof Error ? err.message : err)
+    return { id: o.id, warning: WINDOW_WARNING }
+  }
+  return { id: o.id }
+}
+
+/** The team saw a bank transfer arrive: the order goes to the kitchen. */
+export async function markOrderTransferPaid(
+  db: SupabaseClient,
+  a: { accountId: string; orderId: string; userId: string },
+): Promise<{ id: string; warning?: string }> {
+  const o = await waitingOrder(db, a.accountId, a.orderId)
+  if (o.payment_method !== 'transfer') throw new OrderPaymentError('Only bank transfer orders are marked as paid by hand.', 409)
+  const { data: moved, error } = await db
+    .from('orders')
+    .update({ status: 'placed', payment_status: 'paid', placed_at: new Date().toISOString() })
+    .eq('id', o.id)
+    .eq('account_id', a.accountId)
+    .eq('status', 'awaiting_payment')
+    .select('id')
+  if (error) throw error
+  if (!moved?.length) throw new OrderPaymentError('This order is no longer waiting for payment. Refresh to see it.', 409)
+  if (!o.conversation_id) return { id: o.id }
+  try {
+    await announceOrderPaid(db, {
+      accountId: a.accountId,
+      orderId: o.id,
+      orderNumber: o.order_number,
+      userId: a.userId,
+      conversationId: o.conversation_id,
+      contactId: o.contact_id,
+    })
+  } catch (err) {
+    console.warn('[ordering] transfer confirmation not sent:', err instanceof Error ? err.message : err)
+    return { id: o.id, warning: WINDOW_WARNING }
+  }
+  return { id: o.id }
 }

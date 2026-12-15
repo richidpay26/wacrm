@@ -34,6 +34,11 @@ import { readAutoPrint, readPaper, saveAutoPrint, useBluetoothPrinter } from "@/
 import { connectPrinter, connectedPrinterName } from "@/lib/ordering/bluetooth-printer";
 import { autoPrintTicket } from "@/lib/ordering/print-client";
 
+/** Waiting on the team: a card order with no link yet, or a bank transfer to check. */
+function needsPaymentStep(o: Pick<BoardOrder, "status" | "payment_method" | "payment_request_id">): boolean {
+  return o.status === "awaiting_payment" && (o.payment_method === "transfer" || (o.payment_method === "online" && !o.payment_request_id));
+}
+
 interface BoardOrder {
   id: string;
   order_number: number | null;
@@ -44,8 +49,9 @@ interface BoardOrder {
   location_lng: number | null;
   contact_phone: string | null;
   rider: { id: string; name: string; phone: string } | null;
-  payment_method: "online" | "cash" | null;
+  payment_method: "online" | "cash" | "transfer" | null;
   payment_status: "unpaid" | "paid";
+  payment_request_id: string | null;
   note: string | null;
   currency: string;
   total_minor: number;
@@ -110,6 +116,7 @@ export default function OrdersBoardPage() {
   const [now, setNow] = useState(() => Date.now());
   const [sound, setSound] = useState(false);
   const seen = useRef<Set<string> | null>(null);
+  const seenWaiting = useRef<Set<string> | null>(null);
 
   useEffect(() => {
      
@@ -137,6 +144,16 @@ export default function OrdersBoardPage() {
         }
       }
       seen.current = new Set([...(seen.current ?? []), ...placedIds]);
+      // Card and transfer orders that wait on the team: tell them once.
+      const needIds = json.data.filter(needsPaymentStep).map((o) => o.id);
+      if (seenWaiting.current) {
+        const fresh = needIds.filter((id) => !seenWaiting.current!.has(id));
+        if (fresh.length) {
+          toast.info(t("payStepToast", { count: fresh.length }));
+          if (window.localStorage.getItem(SOUND_KEY) === "on") beep();
+        }
+      }
+      seenWaiting.current = new Set([...(seenWaiting.current ?? []), ...needIds]);
       setOrders(json.data);
     } catch {
       toast.error(t("loadError"));
@@ -214,6 +231,26 @@ export default function OrdersBoardPage() {
     }
   }
 
+  async function payStep(order: BoardOrder, action: "send_link" | "mark_paid") {
+    const ref = `#${order.order_number}`;
+    if (action === "mark_paid" && !window.confirm(t("markPaidConfirm", { ref, amount: formatMinor(order.total_minor, order.currency) }))) return;
+    setBusy(order.id);
+    try {
+      const res = await fetch(`/api/ordering/orders/${order.id}/payment`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) toast.error(json.error ?? t("actionError"));
+      else if (json.data?.warning) toast.warning(json.data.warning);
+      else toast.success(t(action === "send_link" ? "linkSentToast" : "markedPaidToast", { ref }));
+      await load();
+    } finally {
+      setBusy(null);
+    }
+  }
+
   function toggleSound() {
     const next = !sound;
     setSound(next);
@@ -271,25 +308,68 @@ export default function OrdersBoardPage() {
                 {t("waitingTitle", { count: groups.waiting.length })}
               </h2>
               <p className="text-xs text-muted-foreground">{t("waitingHint")}</p>
-              <ul className="mt-2 flex flex-wrap gap-2">
-                {groups.waiting.map((o) => (
-                  <li key={o.id} className="flex items-center gap-2 rounded-md border border-border bg-muted px-2.5 py-1.5 text-sm">
-                    <span className="font-semibold tabular-nums">#{o.order_number}</span>
-                    <span className="text-muted-foreground">{o.contact?.name || o.contact?.phone}</span>
-                    <span className="tabular-nums">{formatMinor(o.total_minor, o.currency)}</span>
-                    {canAct && (
-                      <button
-                        type="button"
-                        onClick={() => act(o, "cancel")}
-                        disabled={busy === o.id}
-                        className="rounded p-0.5 text-muted-foreground hover:bg-background hover:text-foreground"
-                        aria-label={t("cancelOrder", { ref: `#${o.order_number}` })}
+              <ul className="mt-2 divide-y divide-border">
+                {groups.waiting.map((o) => {
+                  const step = needsPaymentStep(o);
+                  return (
+                    <li key={o.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 py-2 text-sm">
+                      <span className="font-semibold tabular-nums">#{o.order_number}</span>
+                      <span className="min-w-0 truncate text-muted-foreground">{o.contact?.name || o.contact?.phone}</span>
+                      <span className="tabular-nums">{formatMinor(o.total_minor, o.currency)}</span>
+                      <span
+                        className={cn(
+                          "rounded-full border px-2 py-0.5 text-xs font-medium",
+                          step ? "border-primary/40 bg-primary/10 text-primary" : "border-border text-muted-foreground",
+                        )}
                       >
-                        <X className="h-3.5 w-3.5" />
-                      </button>
-                    )}
-                  </li>
-                ))}
+                        {o.payment_method === "transfer"
+                          ? t("payTransfer")
+                          : o.payment_request_id
+                            ? t("payCardSent")
+                            : t("payCardNeedsLink")}
+                      </span>
+                      <span className="ml-auto flex items-center gap-1.5">
+                        {o.conversation_id && (
+                          <Link
+                            href={`/inbox?c=${o.conversation_id}`}
+                            className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+                            aria-label={t("openChat")}
+                          >
+                            <MessageSquare className="h-4 w-4" />
+                          </Link>
+                        )}
+                        {canAct && o.payment_method === "online" && (
+                          <Button
+                            size="sm"
+                            variant={o.payment_request_id ? "outline" : "default"}
+                            disabled={busy === o.id}
+                            onClick={() => payStep(o, "send_link")}
+                          >
+                            {busy === o.id && <Loader2 className="h-4 w-4 animate-spin" />}
+                            {o.payment_request_id ? t("resendLink") : t("sendLink")}
+                          </Button>
+                        )}
+                        {canAct && o.payment_method === "transfer" && (
+                          <Button size="sm" disabled={busy === o.id} onClick={() => payStep(o, "mark_paid")}>
+                            {busy === o.id && <Loader2 className="h-4 w-4 animate-spin" />}
+                            {t("markPaid")}
+                          </Button>
+                        )}
+                        {canAct && (
+                          <button
+                            type="button"
+                            onClick={() => act(o, "cancel")}
+                            disabled={busy === o.id}
+                            className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+                            aria-label={t("cancelOrder", { ref: `#${o.order_number}` })}
+                          >
+                            <X className="h-4 w-4" />
+                          </button>
+                        )}
+                      </span>
+                    </li>
+                  );
+                })}
               </ul>
             </section>
           )}

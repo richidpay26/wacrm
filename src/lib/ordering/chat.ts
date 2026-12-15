@@ -60,6 +60,7 @@ import {
   type PaymentMethod,
 } from './logic'
 import { createOrderPaymentLink, onlinePaymentAvailable } from './payment'
+import { loadPaymentOptions, transferAvailable, transferText, type PaymentOptions } from '@/lib/payments/options'
 import { applyKitchenAction, KitchenError } from './kitchen'
 import { closedText, isOpenAt, isValidTimeZone, readOpeningHours } from './hours'
 
@@ -322,7 +323,7 @@ async function handleTap(ctx: Ctx, id: string): Promise<void> {
     case 'rd':
       return handleRiderTap(ctx, arg)
     case 'pay':
-      return choosePayment(ctx, arg === 'online' ? 'online' : 'cash')
+      return choosePayment(ctx, arg === 'online' ? 'online' : arg === 'transfer' ? 'transfer' : 'cash')
     default:
       return sendWelcome(ctx)
   }
@@ -442,14 +443,23 @@ async function handleText(ctx: Ctx, text: string): Promise<boolean> {
           await choosePayment(ctx, 'cash')
           return true
         }
+        if (/\b(transfer|bank)\b/.test(words)) {
+          await choosePayment(ctx, 'transfer')
+          return true
+        }
         if (/\b(card|online|momo|mobile money|pay now|link)\b/.test(words)) {
           await choosePayment(ctx, 'online')
           return true
         }
         // "yes" / "confirm" when there's only one way to pay.
-        if (parseYesNo(trimmed).answer === true && ctx.settings.cash_enabled !== ctx.settings.online_enabled) {
-          await choosePayment(ctx, ctx.settings.cash_enabled ? 'cash' : 'online')
-          return true
+        if (parseYesNo(trimmed).answer === true) {
+          const cart = await findCart(ctx)
+          const ways = cart ? await payWays(ctx, cart.currency) : null
+          const only = ways ? (['online', 'transfer', 'cash'] as const).filter((w) => ways[w]) : []
+          if (only.length === 1) {
+            await choosePayment(ctx, only[0])
+            return true
+          }
         }
         break
     }
@@ -742,8 +752,7 @@ async function advanceCheckout(ctx: Ctx, cart: OrderRow): Promise<void> {
     // Always end on a review the customer confirms: what they ordered,
     // where it goes, the total, and how they'll pay (even if there is
     // only one way). Nothing is placed until they tap.
-    const online = s.online_enabled && (await onlinePaymentAvailable(ctx.db, ctx.accountId, cart.currency))
-    const cash = s.cash_enabled || !online
+    const ways = await payWays(ctx, cart.currency)
     await updateCart(ctx, cart.id, { chat_step: 'payment' })
     const summary = cartSummaryText(lines, cart.currency, {
       fulfilment: cart.fulfilment,
@@ -751,8 +760,9 @@ async function advanceCheckout(ctx: Ctx, cart: OrderRow): Promise<void> {
       note: cart.note,
     })
     const opts: [string, string][] = []
-    if (online) opts.push(['pay:online', '💳 Pay now'])
-    if (cash) opts.push(['pay:cash', cart.fulfilment === 'delivery' ? '💵 Cash on delivery' : '💵 Pay at pickup'])
+    if (ways.online) opts.push(['pay:online', '💳 Card'])
+    if (ways.transfer) opts.push(['pay:transfer', '🏦 Bank transfer'])
+    if (ways.cash) opts.push(['pay:cash', cart.fulfilment === 'delivery' ? '💵 Cash on delivery' : '💵 Pay at pickup'])
     return buttons(
       ctx,
       `*Please check your order*\n${summary}\n\n${whereText(cart)}\n\n${opts.length > 1 ? 'How would you like to pay?' : 'Tap below to place your order.'}`,
@@ -917,14 +927,22 @@ function phoneDigits(raw: unknown): string | null {
   return /^\d{6,15}$/.test(digits) ? digits : null
 }
 
+/** The ways this customer can pay right now. Cash stands in when nothing else is possible. */
+async function payWays(ctx: Ctx, currency: string): Promise<{ online: boolean; transfer: boolean; cash: boolean; options: PaymentOptions }> {
+  const options = await loadPaymentOptions(ctx.db, ctx.accountId)
+  const online = ctx.settings.online_enabled && (await onlinePaymentAvailable(ctx.db, ctx.accountId, currency))
+  const transfer = transferAvailable(options)
+  const cash = ctx.settings.cash_enabled || (!online && !transfer)
+  return { online, transfer, cash, options }
+}
+
 async function choosePayment(ctx: Ctx, m: PaymentMethod): Promise<void> {
   const cart = await findCart(ctx)
   if (!cart) return sendEmptyCart(ctx)
-  // The same rule as the review screen: only ways that are on, and cash
-  // whenever online payment can't be used.
-  const onlineOk = ctx.settings.online_enabled && (await onlinePaymentAvailable(ctx.db, ctx.accountId, cart.currency))
-  const cashOk = ctx.settings.cash_enabled || !onlineOk
-  const method: PaymentMethod = m === 'online' ? (onlineOk ? 'online' : 'cash') : cashOk ? 'cash' : 'online'
+  // The same rule as the review screen: only ways that are on.
+  const ways = await payWays(ctx, cart.currency)
+  const ok = (w: PaymentMethod) => (w === 'online' ? ways.online : w === 'transfer' ? ways.transfer : ways.cash)
+  const method: PaymentMethod = ok(m) ? m : (['cash', 'online', 'transfer'] as const).find(ok) ?? 'cash'
   return advanceCheckout(ctx, { ...cart, payment_method: method })
 }
 
@@ -940,7 +958,45 @@ async function finalize(ctx: Ctx, cart: OrderRow, lines: LineRow[]): Promise<voi
   const ref = orderRef(orderNumber)
   const now = new Date().toISOString()
 
+  const waitFor = async (method: 'online' | 'transfer', requestId: string | null) => {
+    const { error } = await ctx.db
+      .from('orders')
+      .update({
+        status: 'awaiting_payment', chat_step: 'done', order_number: orderNumber,
+        payment_method: method, payment_request_id: requestId, chat_item_id: null, chat_option: null,
+      })
+      .eq('id', cart.id)
+      .eq('status', 'cart')
+    if (error) throw error
+  }
+  const head = `*Order ${ref}*\n${summary}\n\n${whereText(fresh)}`
+  const goes = `Your order goes to ${ctx.vocab.team} as soon as the payment is through.`
+
+  if (cart.payment_method === 'transfer') {
+    const options = await loadPaymentOptions(ctx.db, ctx.accountId)
+    if (transferAvailable(options)) {
+      await waitFor('transfer', null)
+      await say(
+        ctx,
+        `${head}\n\n${transferText({
+          details: options.transfer_details,
+          amount: formatMinor(Number(fresh.total_minor), fresh.currency),
+          reference: `Order ${ref}`.trim(),
+          what: `Your order goes to ${ctx.vocab.team} as soon as we confirm the payment.`,
+        })}`,
+      )
+      return
+    }
+  }
+
   if (cart.payment_method === 'online') {
+    const options = await loadPaymentOptions(ctx.db, ctx.accountId)
+    if (options.card_link_by_staff) {
+      // The team sends the card link from the orders board.
+      await waitFor('online', null)
+      await say(ctx, `${head}\n\n💳 Thanks! We'll send you a secure card payment link here shortly.\n${goes}`)
+      return
+    }
     const link = await createOrderPaymentLink(ctx.db, {
       accountId: ctx.accountId,
       contactId: ctx.contactId,
@@ -951,27 +1007,19 @@ async function finalize(ctx: Ctx, cart: OrderRow, lines: LineRow[]): Promise<voi
       description: `Order ${ref}`.trim(),
     })
     if (link) {
-      const { error } = await ctx.db
-        .from('orders')
-        .update({
-          status: 'awaiting_payment', chat_step: 'done', order_number: orderNumber,
-          payment_method: 'online', payment_request_id: link.id, chat_item_id: null, chat_option: null,
-        })
-        .eq('id', cart.id)
-        .eq('status', 'cart')
-      if (error) throw error
-      await say(
-        ctx,
-        `*Order ${ref}*\n${summary}\n\n${whereText(fresh)}\n\n💳 Pay securely here (card or mobile money):\n${link.url}\n\nYour order goes to ${ctx.vocab.team} as soon as the payment is through.`,
-      )
+      await waitFor('online', link.id)
+      await say(ctx, `${head}\n\n💳 Pay securely here:\n${link.url}\n\n${goes}`)
       return
     }
+  }
+
+  if (cart.payment_method === 'online' || cart.payment_method === 'transfer') {
     if (!ctx.settings.cash_enabled) {
-      await say(ctx, "Sorry, online payment isn't working right now. Someone from our team will help you finish this order.")
+      await say(ctx, "Sorry, that way to pay isn't working right now. Someone from our team will help you finish this order.")
       await markHandoff(ctx)
       return
     }
-    await say(ctx, "Online payment isn't working right now, so this order is set to pay in cash.")
+    await say(ctx, "That way to pay isn't working right now, so this order is set to pay in cash.")
   }
 
   const { error } = await ctx.db

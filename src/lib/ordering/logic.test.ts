@@ -255,7 +255,7 @@ describe('delivery details', () => {
     expect(text).toContain('Collect $95.00 cash')
     expect(text).toContain('Ama, +971501234567')
     expect(text).toContain('https://maps.google.com/?q=25.076300,55.133600')
-    expect(riderJobText({ ...job, payment_status: 'paid' })).toContain('Paid online. Collect nothing.')
+    expect(riderJobText({ ...job, payment_status: 'paid' })).toContain('Already paid. Collect nothing.')
   })
 
   it('thanks the customer by business name and names the rider', async () => {

@@ -2425,7 +2425,24 @@
       "testModeHint": "Nenhum dinheiro é movimentado. Pague com o cartão de teste 4242 4242 4242 4242, qualquer validade futura e qualquer CVV. Desligue antes de receber pagamentos reais.",
       "testBadge": "Modo de teste",
       "ziinaWebhook": "Receber avisos de pagamento instantâneos do Ziina",
-      "ziinaWebhookHint": "O Ziina guarda um único endereço de webhook por conta, então isto substitui qualquer outro endereço configurado na sua conta Ziina. Sem isto, os pagamentos ainda são confirmados quando o cliente volta do Ziina."
+      "ziinaWebhookHint": "O Ziina guarda um único endereço de webhook por conta, então isto substitui qualquer outro endereço configurado na sua conta Ziina. Sem isto, os pagamentos ainda são confirmados quando o cliente volta do Ziina.",
+      "options": {
+        "title": "Cartão e transferência no chat",
+        "description": "Quando os clientes pedem ou reservam pelo WhatsApp, eles escolhem como pagar. Defina as opções e quem envia os links de cartão.",
+        "transfer": "Aceitar transferência bancária",
+        "transferHint": "O bot envia seus dados bancários com o número do pedido ou da reserva como referência. Você marca como pago quando o dinheiro chegar.",
+        "details": "Dados bancários",
+        "detailsPlaceholder": "Banco\nTitular da conta\nNúmero da conta\nAgência ou número de dinheiro móvel",
+        "detailsHint": "Enviado ao cliente exatamente como escrito. Restam {count} caracteres.",
+        "detailsMissing": "Adicione seus dados bancários para ativar a transferência.",
+        "staffLinks": "A equipe envia os links de cartão",
+        "staffLinksOn": "Quando um cliente escolhe cartão, o pedido aguarda no painel de pedidos (ou na tela de reservas) até alguém tocar em Enviar link de cartão.",
+        "staffLinksOff": "Quando um cliente escolhe cartão, o bot envia o link de pagamento na hora.",
+        "save": "Salvar",
+        "saved": "Opções de pagamento salvas",
+        "saveFailed": "Não foi possível salvar. Tente de novo.",
+        "adminOnly": "Só administradores podem mudar as opções de pagamento."
+      }
     },
     "billing": {
       "title": "Faturação",
@@ -3269,7 +3286,7 @@
       "cancelOrder": "Cancelar o pedido {ref}",
       "cancel": "Cancelar pedido",
       "waitingTitle": "Aguardando pagamento ({count})",
-      "waitingHint": "Vão para Novos assim que o pagamento for confirmado.",
+      "waitingHint": "Pedidos com cartão precisam que você envie o link de pagamento, e transferências precisam ser marcadas como pagas quando o dinheiro chegar. Cada um vai para Novos assim que for pago.",
       "colNew": "Novos",
       "colCooking": "Na cozinha",
       "colReady": "Prontos",
@@ -3311,7 +3328,17 @@
       "autoPrintOn": "Impressão automática ligada",
       "autoPrintOff": "Impressão automática desligada",
       "autoPrintHint": "Pedidos novos imprimem um ticket de cozinha em {name} enquanto esta página estiver aberta.",
-      "autoPrintFailed": "Não foi possível imprimir o pedido {ref}. Verifique se a impressora está ligada e tem papel."
+      "autoPrintFailed": "Não foi possível imprimir o pedido {ref}. Verifique se a impressora está ligada e tem papel.",
+      "payStepToast": "{count, plural, =1 {Um pedido aguarda você tratar o pagamento} other {# pedidos aguardam você tratar o pagamento}}",
+      "payTransfer": "Transferência bancária",
+      "payCardSent": "Link de cartão enviado",
+      "payCardNeedsLink": "Cartão, link ainda não enviado",
+      "sendLink": "Enviar link de cartão",
+      "resendLink": "Enviar link de novo",
+      "markPaid": "Marcar como pago",
+      "markPaidConfirm": "A transferência de {amount} do pedido {ref} chegou na sua conta? O pedido vai para Novos e o cliente recebe um recibo.",
+      "linkSentToast": "Link de cartão enviado para o pedido {ref}.",
+      "markedPaidToast": "O pedido {ref} está pago e foi para Novos."
     },
     "menu": {
       "back": "Pedidos",
@@ -3590,7 +3617,8 @@
       "rider": "Estafeta: {name}",
       "openChat": "Abrir conversa",
       "timeline": "Cronologia",
-      "print": "Imprimir ticket ou recibo"
+      "print": "Imprimir ticket ou recibo",
+      "bankTransfer": "Transferência bancária"
     },
     "customers": {
       "title": "Clientes",
@@ -3630,7 +3658,7 @@
       "actionError": "Não funcionou. Tente de novo.",
       "sales": "Vendas",
       "cash": "Dinheiro",
-      "online": "Pago online",
+      "online": "Pago com cartão ou transferência",
       "deliveryFees": "Taxas de entrega",
       "expenses": "Despesas",
       "net": "Vendas menos despesas",
@@ -3648,7 +3676,7 @@
       "colFood": "Comida",
       "colFees": "Entrega",
       "colCash": "Dinheiro",
-      "colOnline": "Online",
+      "colOnline": "Pré-pago",
       "colSales": "Vendas",
       "colCancelled": "Cancelados",
       "total": "Total",
@@ -3802,13 +3830,19 @@
         "cancel": "Cancelar marcação",
         "complete": "Marcar como concluída",
         "no_show": "Faltou",
-        "confirmNoDeposit": "Confirmar sem sinal"
+        "confirmNoDeposit": "Confirmar sem sinal",
+        "sendLink": "Enviar link de cartão",
+        "resendLink": "Enviar link de novo",
+        "mark_paid": "Marcar depósito pago"
       },
       "done": {
         "confirm": "Confirmada. O cliente foi avisado.",
         "cancel": "Cancelada. O cliente foi avisado.",
         "complete": "Marcada como concluída.",
-        "no_show": "Marcada como falta."
+        "no_show": "Marcada como falta.",
+        "send_link": "Link de cartão enviado ao cliente.",
+        "mark_paid": "Depósito marcado como pago. O cliente foi avisado.",
+        "mark_paid_late": "Depósito registrado, mas esse horário não está mais livre. O cliente foi avisado de que você vai remarcar ou reembolsar."
       },
       "cancelledBy": {
         "customer": "Cancelada pelo cliente",
@@ -3822,7 +3856,11 @@
       "depositPaid": "Sinal de {amount} pago",
       "depositWaiting": "Sinal de {amount} ainda não pago. Horário reservado até {time}",
       "depositUnpaid": "Sinal de {amount} não pago",
-      "withStaff": "com {name}"
+      "withStaff": "com {name}",
+      "markPaidConfirm": "A transferência do depósito de {amount} da reserva {ref} chegou na sua conta?",
+      "depositByTransfer": "Paga por transferência",
+      "depositCardSent": "Link de cartão enviado",
+      "depositCardNeedsLink": "Paga com cartão, link ainda não enviado"
     },
     "add": {
       "title": "Adicionar uma marcação",

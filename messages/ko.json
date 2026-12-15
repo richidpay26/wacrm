@@ -2425,7 +2425,24 @@
       "testModeHint": "돈이 오가지 않습니다. 테스트 카드 4242 4242 4242 4242, 미래의 아무 유효기간, 아무 CVV로 결제하세요. 실제 결제를 받기 전에 끄세요.",
       "testBadge": "테스트 모드",
       "ziinaWebhook": "Ziina에서 결제 알림 즉시 받기",
-      "ziinaWebhookHint": "Ziina는 계정마다 웹훅 주소를 하나만 두므로, Ziina 계정에 설정된 다른 주소를 대체합니다. 이 설정이 없어도 고객이 Ziina에서 돌아오면 결제가 확인됩니다."
+      "ziinaWebhookHint": "Ziina는 계정마다 웹훅 주소를 하나만 두므로, Ziina 계정에 설정된 다른 주소를 대체합니다. 이 설정이 없어도 고객이 Ziina에서 돌아오면 결제가 확인됩니다.",
+      "options": {
+        "title": "채팅에서 카드와 계좌 이체",
+        "description": "고객이 WhatsApp으로 주문하거나 예약할 때 결제 방법을 고릅니다. 고객이 고를 수 있는 방법과 카드 링크를 누가 보낼지 정하세요.",
+        "transfer": "계좌 이체 받기",
+        "transferHint": "봇이 주문 또는 예약 번호를 참조로 하여 계좌 정보를 보냅니다. 입금되면 결제 완료로 표시하세요.",
+        "details": "계좌 정보",
+        "detailsPlaceholder": "은행명\n예금주\n계좌 번호\n지점 또는 모바일 머니 번호",
+        "detailsHint": "작성한 그대로 고객에게 전송됩니다. {count}자 남음.",
+        "detailsMissing": "계좌 이체를 켜려면 계좌 정보를 입력하세요.",
+        "staffLinks": "팀이 카드 링크 보내기",
+        "staffLinksOn": "고객이 카드를 고르면 누군가 카드 링크 보내기를 누를 때까지 주문이 주문 보드(또는 예약 화면)에서 대기합니다.",
+        "staffLinksOff": "고객이 카드를 고르면 봇이 바로 결제 링크를 보냅니다.",
+        "save": "저장",
+        "saved": "결제 방법을 저장했습니다",
+        "saveFailed": "저장하지 못했습니다. 다시 시도하세요.",
+        "adminOnly": "관리자만 결제 방법을 바꿀 수 있습니다."
+      }
     },
     "billing": {
       "title": "청구",
@@ -3269,7 +3286,7 @@
       "cancelOrder": "주문 {ref} 취소",
       "cancel": "주문 취소",
       "waitingTitle": "결제 대기 ({count})",
-      "waitingHint": "결제가 확인되면 바로 새 주문으로 이동합니다.",
+      "waitingHint": "카드 주문은 결제 링크를 보내야 하고, 계좌 이체는 입금이 확인되면 결제 완료로 표시해야 합니다. 결제되면 바로 신규로 이동합니다.",
       "colNew": "새 주문",
       "colCooking": "조리 중",
       "colReady": "준비 완료",
@@ -3311,7 +3328,17 @@
       "autoPrintOn": "자동 인쇄 켜짐",
       "autoPrintOff": "자동 인쇄 꺼짐",
       "autoPrintHint": "이 페이지가 열려 있는 동안 새 주문의 주방 티켓을 {name}에서 인쇄합니다.",
-      "autoPrintFailed": "주문 {ref}을(를) 인쇄하지 못했습니다. 프린터 전원과 용지를 확인하세요."
+      "autoPrintFailed": "주문 {ref}을(를) 인쇄하지 못했습니다. 프린터 전원과 용지를 확인하세요.",
+      "payStepToast": "{count, plural, other {결제 처리를 기다리는 주문 #건}}",
+      "payTransfer": "계좌 이체",
+      "payCardSent": "카드 링크 보냄",
+      "payCardNeedsLink": "카드, 링크 아직 안 보냄",
+      "sendLink": "카드 링크 보내기",
+      "resendLink": "링크 다시 보내기",
+      "markPaid": "결제 완료로 표시",
+      "markPaidConfirm": "주문 {ref}의 이체 {amount}이(가) 계좌에 들어왔나요? 주문이 신규로 이동하고 고객에게 영수증이 전송됩니다.",
+      "linkSentToast": "주문 {ref}의 카드 링크를 보냈습니다.",
+      "markedPaidToast": "주문 {ref}이(가) 결제되어 신규로 이동했습니다."
     },
     "menu": {
       "back": "주문",
@@ -3590,7 +3617,8 @@
       "rider": "배달원: {name}",
       "openChat": "채팅 열기",
       "timeline": "진행 기록",
-      "print": "티켓 또는 영수증 인쇄"
+      "print": "티켓 또는 영수증 인쇄",
+      "bankTransfer": "계좌 이체"
     },
     "customers": {
       "title": "고객",
@@ -3630,7 +3658,7 @@
       "actionError": "처리하지 못했습니다. 다시 시도하세요.",
       "sales": "매출",
       "cash": "현금",
-      "online": "온라인 결제",
+      "online": "카드 또는 이체 결제",
       "deliveryFees": "배달비",
       "expenses": "경비",
       "net": "매출에서 경비 차감",
@@ -3648,7 +3676,7 @@
       "colFood": "음식",
       "colFees": "배달",
       "colCash": "현금",
-      "colOnline": "온라인",
+      "colOnline": "선결제",
       "colSales": "매출",
       "colCancelled": "취소",
       "total": "합계",
@@ -3802,13 +3830,19 @@
         "cancel": "예약 취소",
         "complete": "완료 처리",
         "no_show": "노쇼",
-        "confirmNoDeposit": "예약금 없이 확정"
+        "confirmNoDeposit": "예약금 없이 확정",
+        "sendLink": "카드 링크 보내기",
+        "resendLink": "링크 다시 보내기",
+        "mark_paid": "예약금 결제 완료"
       },
       "done": {
         "confirm": "확정했습니다. 고객에게 알렸습니다.",
         "cancel": "취소했습니다. 고객에게 알렸습니다.",
         "complete": "완료로 표시했습니다.",
-        "no_show": "노쇼로 표시했습니다."
+        "no_show": "노쇼로 표시했습니다.",
+        "send_link": "고객에게 카드 링크를 보냈습니다.",
+        "mark_paid": "예약금이 결제 완료로 표시되었고 고객에게 알렸습니다.",
+        "mark_paid_late": "예약금은 기록했지만 그 시간은 더 이상 비어 있지 않습니다. 다시 예약하거나 환불해 드린다고 고객에게 알렸습니다."
       },
       "cancelledBy": {
         "customer": "고객이 취소함",
@@ -3822,7 +3856,11 @@
       "depositPaid": "예약금 {amount} 결제됨",
       "depositWaiting": "예약금 {amount} 미결제. {time}까지 시간 보류",
       "depositUnpaid": "예약금 {amount} 미결제",
-      "withStaff": "{name} 담당"
+      "withStaff": "{name} 담당",
+      "markPaidConfirm": "예약 {ref}의 예약금 이체 {amount}이(가) 계좌에 들어왔나요?",
+      "depositByTransfer": "계좌 이체로 결제",
+      "depositCardSent": "카드 링크 보냄",
+      "depositCardNeedsLink": "카드로 결제, 링크 아직 안 보냄"
     },
     "add": {
       "title": "예약 추가",

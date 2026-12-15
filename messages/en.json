@@ -2425,7 +2425,24 @@
       "testModeHint": "No money moves. Pay with the test card 4242 4242 4242 4242, any future expiry date and any CVV. Turn it off before taking real payments.",
       "testBadge": "Test mode",
       "ziinaWebhook": "Get instant payment updates from Ziina",
-      "ziinaWebhookHint": "Ziina keeps one webhook address per account, so this replaces any other address set on your Ziina account. Without it, payments are still confirmed when the customer comes back from Ziina."
+      "ziinaWebhookHint": "Ziina keeps one webhook address per account, so this replaces any other address set on your Ziina account. Without it, payments are still confirmed when the customer comes back from Ziina.",
+      "options": {
+        "title": "Card and bank transfer in the chat",
+        "description": "When customers order or book on WhatsApp they choose how to pay. Pick what they can choose and who sends card links.",
+        "transfer": "Accept bank transfer",
+        "transferHint": "The bot sends your bank details with the order or booking number as the reference. You mark it paid when the money arrives.",
+        "details": "Bank details",
+        "detailsPlaceholder": "Bank name\nAccount name\nAccount number\nBranch or mobile money number",
+        "detailsHint": "Sent to the customer exactly as written. {count} characters left.",
+        "detailsMissing": "Add your bank details to turn on bank transfer.",
+        "staffLinks": "Team sends card links",
+        "staffLinksOn": "When a customer picks card, the order waits on the orders board (or the bookings screen) until someone taps Send card link.",
+        "staffLinksOff": "When a customer picks card, the bot sends the payment link straight away.",
+        "save": "Save",
+        "saved": "Payment choices saved",
+        "saveFailed": "Could not save. Try again.",
+        "adminOnly": "Only admins can change payment choices."
+      }
     },
     "billing": {
       "title": "Billing",
@@ -3269,7 +3286,7 @@
       "cancelOrder": "Cancel order {ref}",
       "cancel": "Cancel order",
       "waitingTitle": "Waiting for payment ({count})",
-      "waitingHint": "These go to New as soon as the payment is through.",
+      "waitingHint": "Card orders need a payment link from you, and bank transfers need you to mark them paid once the money arrives. Each one moves to New as soon as it is paid.",
       "colNew": "New",
       "colCooking": "Cooking",
       "colReady": "Ready",
@@ -3311,7 +3328,17 @@
       "autoPrintOn": "Auto-print on",
       "autoPrintOff": "Auto-print off",
       "autoPrintHint": "New orders print a kitchen ticket on {name} while this page is open.",
-      "autoPrintFailed": "Could not print order {ref}. Check the printer is on and has paper."
+      "autoPrintFailed": "Could not print order {ref}. Check the printer is on and has paper.",
+      "payStepToast": "{count, plural, =1 {An order is waiting for you to handle its payment} other {# orders are waiting for you to handle their payment}}",
+      "payTransfer": "Bank transfer",
+      "payCardSent": "Card link sent",
+      "payCardNeedsLink": "Card, link not sent yet",
+      "sendLink": "Send card link",
+      "resendLink": "Send link again",
+      "markPaid": "Mark as paid",
+      "markPaidConfirm": "Has the transfer of {amount} for order {ref} arrived in your account? The order goes to New and the customer gets a receipt.",
+      "linkSentToast": "Card link sent for order {ref}.",
+      "markedPaidToast": "Order {ref} is paid and has moved to New."
     },
     "menu": {
       "back": "Orders",
@@ -3590,7 +3617,8 @@
       "rider": "Rider: {name}",
       "openChat": "Open chat",
       "timeline": "Timeline",
-      "print": "Print ticket or receipt"
+      "print": "Print ticket or receipt",
+      "bankTransfer": "Bank transfer"
     },
     "customers": {
       "title": "Customers",
@@ -3630,7 +3658,7 @@
       "actionError": "That did not work. Try again.",
       "sales": "Sales",
       "cash": "Cash",
-      "online": "Paid online",
+      "online": "Paid by card or transfer",
       "deliveryFees": "Delivery fees",
       "expenses": "Expenses",
       "net": "Sales less expenses",
@@ -3648,7 +3676,7 @@
       "colFood": "Food",
       "colFees": "Delivery",
       "colCash": "Cash",
-      "colOnline": "Online",
+      "colOnline": "Prepaid",
       "colSales": "Sales",
       "colCancelled": "Cancelled",
       "total": "Total",
@@ -3802,13 +3830,19 @@
         "cancel": "Cancel booking",
         "complete": "Mark done",
         "no_show": "No-show",
-        "confirmNoDeposit": "Confirm without deposit"
+        "confirmNoDeposit": "Confirm without deposit",
+        "sendLink": "Send card link",
+        "resendLink": "Send link again",
+        "mark_paid": "Mark deposit paid"
       },
       "done": {
         "confirm": "Confirmed. The customer has been told.",
         "cancel": "Cancelled. The customer has been told.",
         "complete": "Marked as done.",
-        "no_show": "Marked as a no-show."
+        "no_show": "Marked as a no-show.",
+        "send_link": "Card link sent to the customer.",
+        "mark_paid": "Deposit marked as paid. The customer has been told.",
+        "mark_paid_late": "Deposit recorded, but that time is no longer free. The customer was told you will rebook or refund them."
       },
       "cancelledBy": {
         "customer": "Cancelled by the customer",
@@ -3822,7 +3856,11 @@
       "depositPaid": "Deposit {amount} paid",
       "depositWaiting": "Deposit {amount} not paid yet. Time held until {time}",
       "depositUnpaid": "Deposit {amount} not paid",
-      "withStaff": "with {name}"
+      "withStaff": "with {name}",
+      "markPaidConfirm": "Has the deposit transfer of {amount} for booking {ref} arrived in your account?",
+      "depositByTransfer": "Paying by bank transfer",
+      "depositCardSent": "Card link sent",
+      "depositCardNeedsLink": "Paying by card, link not sent yet"
     },
     "add": {
       "title": "Add a booking",

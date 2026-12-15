@@ -29,6 +29,8 @@ export interface Booking {
   reminder_status: "sent" | "skipped" | "failed" | null;
   deposit_minor: number;
   deposit_paid_at: string | null;
+  deposit_method: "card" | "transfer" | null;
+  payment_request_id: string | null;
   hold_expires_at: string | null;
   staff_id: string | null;
   staff_name: string;

@@ -28,7 +28,7 @@ export type ChatStep =
   | 'done'
 
 export type Fulfilment = 'delivery' | 'pickup'
-export type PaymentMethod = 'online' | 'cash'
+export type PaymentMethod = 'online' | 'cash' | 'transfer'
 
 export interface OrderLine {
   name: string
@@ -217,7 +217,7 @@ export function trackingText(o: {
   const ref = orderRef(o.order_number)
   switch (o.status) {
     case 'awaiting_payment':
-      return `Order ${ref} is waiting for payment. Use the payment link above to finish it.`
+      return `Order ${ref} is waiting for payment. It goes to ${vocab.team} as soon as the payment is confirmed.`
     case 'placed':
       return `Order ${ref} has been sent to ${vocab.team}. We'll tell you as soon as they start it.`
     case 'accepted': {
@@ -377,7 +377,7 @@ export function riderJobText(o: {
   out.push('')
   out.push(
     o.payment_status === 'paid'
-      ? '✅ Paid online. Collect nothing.'
+      ? '✅ Already paid. Collect nothing.'
       : `💵 Collect ${formatMinor(o.total_minor, o.currency)} cash`,
   )
   const who = [o.customer_name?.trim(), o.contact_phone ? displayPhone(o.contact_phone) : null].filter(Boolean).join(', ')

@@ -34,6 +34,7 @@ import { WEEKDAYS, type Weekday } from '@/lib/ordering/hours'
 import { readHours, type BookingSettings } from './validate'
 import { depositFor } from './deposit'
 import { createOrderPaymentLink, onlinePaymentAvailable } from '@/lib/ordering/payment'
+import { loadPaymentOptions, transferAvailable, transferText } from '@/lib/payments/options'
 
 export const BOOKING_PREFIX = 'bk:'
 /** WhatsApp shows at most 10 rows in a list (INTERACTIVE_LIMITS.maxListRowsTotal). */
@@ -123,9 +124,14 @@ export interface BookingRow {
   hold_expires_at: string | null
   payment_request_id: string | null
   staff_name?: string
+  deposit_minor?: number
+  deposit_method?: DepositMethod | null
 }
 
-const BOOKING_COLUMNS = 'id, booking_number, service_name, starts_at, ends_at, status, hold_expires_at, payment_request_id, staff_name'
+export type DepositMethod = 'card' | 'transfer'
+
+const BOOKING_COLUMNS =
+  'id, booking_number, service_name, starts_at, ends_at, status, hold_expires_at, payment_request_id, staff_name, deposit_minor, deposit_method'
 
 /** Still the customer's: pending, confirmed, or a deposit hold that has not run out. */
 export function isLive(b: Pick<BookingRow, 'status' | 'hold_expires_at'>, now = Date.now()): boolean {
@@ -210,7 +216,7 @@ async function handleTap(ctx: Ctx, tap: string): Promise<void> {
     case 'slot':
       return chooseSlot(ctx, Number(arg))
     case 'ok':
-      return confirmBooking(ctx)
+      return confirmBooking(ctx, arg === 'transfer' ? 'transfer' : arg === 'card' ? 'card' : null)
     case 'stf':
       return chooseStaff(ctx, arg)
     case 'pay':
@@ -477,15 +483,26 @@ async function chooseSlot(ctx: Ctx, ms: number): Promise<void> {
   if (who) lines.push(`With ${who}`)
   if (name) lines.push(`For ${name}`)
   const deposit = await depositDue(ctx, service)
-  if (deposit > 0) lines.push(`Deposit to confirm: ${formatMinor(deposit, ctx.settings.currency)}, paid online`)
+  if (deposit > 0) lines.push(`Deposit to confirm: ${formatMinor(deposit, ctx.settings.currency)}`)
+  const ways = deposit > 0 ? await depositWays(ctx) : { card: false, transfer: false }
+  if (ways.card && ways.transfer) {
+    // Three buttons at most: the two ways to pay and another time.
+    await buttons(ctx, `Please check your booking:\n\n${lines.join('\n')}\n\nHow would you like to pay the deposit?`, [
+      ['ok:card', '💳 Book, pay by card'],
+      ['ok:transfer', '🏦 Book, transfer'],
+      [`svc:${service.id}`, '🕑 Another time'],
+    ])
+    return
+  }
+  const okId = deposit > 0 ? (ways.transfer ? 'ok:transfer' : 'ok:card') : 'ok'
   await buttons(ctx, `Please check your booking:\n\n${lines.join('\n')}\n\nShall I book it?`, [
-    ['ok', deposit > 0 ? '✅ Book and pay' : '✅ Book it'],
+    [okId, deposit > 0 ? '✅ Book and pay' : '✅ Book it'],
     [`svc:${service.id}`, '🕑 Another time'],
     ['stop', '✖️ Cancel'],
   ])
 }
 
-async function confirmBooking(ctx: Ctx): Promise<void> {
+async function confirmBooking(ctx: Ctx, picked: DepositMethod | null): Promise<void> {
   const chat = await loadChat(ctx)
   const service = await loadService(ctx, chat?.service_id ?? null)
   if (!service || !chat?.starts_at) return sendServices(ctx, 0)
@@ -530,7 +547,13 @@ async function confirmBooking(ctx: Ctx): Promise<void> {
   const withWho = row?.staff_name ? ` with ${row.staff_name}` : ''
   const when = whenLabel(start, ctx.rules.tz) + withWho
   const word = openingWord(ctx.settings)
-  if (status === 'awaiting_deposit') return askForDeposit(ctx, { id: id as string, ref, when, service, deposit })
+  if (status === 'awaiting_deposit') {
+    const ways = await depositWays(ctx)
+    const method: DepositMethod =
+      picked === 'transfer' && ways.transfer ? 'transfer' : picked === 'card' && ways.card ? 'card' : ways.card ? 'card' : 'transfer'
+    await ctx.db.from('bookings').update({ deposit_method: method }).eq('id', id)
+    return askForDeposit(ctx, { id: id as string, ref, when, service, deposit, method, staffSendsCard: ways.staffSendsCard, details: ways.details })
+  }
   await say(
     ctx,
     status === 'confirmed'
@@ -643,13 +666,55 @@ const STATE_NOTE: Partial<Record<BookingRow['status'], string>> = {
 async function depositDue(ctx: Ctx, service: ServiceRow): Promise<number> {
   const amount = depositFor(ctx.settings, service.price_minor === null ? null : Number(service.price_minor))
   if (amount <= 0) return 0
-  return (await onlinePaymentAvailable(ctx.db, ctx.accountId, ctx.settings.currency)) ? amount : 0
+  const ways = await depositWays(ctx)
+  return ways.card || ways.transfer ? amount : 0
+}
+
+/** How a deposit can be paid: card through the gateway, bank transfer, or both. */
+async function depositWays(
+  ctx: Ctx,
+): Promise<{ card: boolean; transfer: boolean; staffSendsCard: boolean; details: string }> {
+  const options = await loadPaymentOptions(ctx.db, ctx.accountId)
+  return {
+    card: await onlinePaymentAvailable(ctx.db, ctx.accountId, ctx.settings.currency),
+    transfer: transferAvailable(options),
+    staffSendsCard: options.card_link_by_staff,
+    details: options.transfer_details,
+  }
 }
 
 async function askForDeposit(
   ctx: Ctx,
-  b: { id: string; ref: string; when: string; service: ServiceRow; deposit: number },
+  b: {
+    id: string
+    ref: string
+    when: string
+    service: ServiceRow
+    deposit: number
+    method: DepositMethod
+    staffSendsCard: boolean
+    details: string
+  },
 ): Promise<void> {
+  const hold = ctx.settings.deposit_hold_minutes ?? 30
+  const amount = formatMinor(b.deposit, ctx.settings.currency)
+  const held = `⏳ ${b.service.name}\n${b.when}\nReference ${b.ref}\n\nWe're holding this time for you for ${holdLabel(hold)}.`
+  if (b.method === 'transfer') {
+    await say(
+      ctx,
+      `${held}\n\n${transferText({
+        details: b.details,
+        amount,
+        reference: b.ref,
+        what: 'Your booking is confirmed as soon as we see the deposit.',
+      })}`,
+    )
+    return
+  }
+  if (b.staffSendsCard) {
+    await say(ctx, `${held}\n\n💳 We'll send you a secure card link here shortly to pay the deposit of ${amount}.`)
+    return
+  }
   const link = await createOrderPaymentLink(ctx.db, {
     accountId: ctx.accountId,
     contactId: ctx.contactId,
@@ -674,11 +739,7 @@ async function askForDeposit(
     return markHandoff(ctx)
   }
   await ctx.db.from('bookings').update({ payment_request_id: link.id }).eq('id', b.id)
-  const hold = ctx.settings.deposit_hold_minutes ?? 30
-  await say(
-    ctx,
-    `⏳ ${b.service.name}\n${b.when}\nReference ${b.ref}\n\nWe're holding this time for you for ${holdLabel(hold)}. Pay the deposit of ${formatMinor(b.deposit, ctx.settings.currency)} here to confirm it (card or mobile money):\n${link.url}`,
-  )
+  await say(ctx, `${held} Pay the deposit of ${amount} here to confirm it:\n${link.url}`)
 }
 
 export function holdLabel(minutes: number): string {
@@ -689,7 +750,26 @@ export function holdLabel(minutes: number): string {
 async function resendPayLink(ctx: Ctx, id: string): Promise<void> {
   const b = await ownBooking(ctx, id)
   if (!b || !isLive(b)) return sendMine(ctx)
-  if (b.status !== 'awaiting_deposit' || !b.payment_request_id) return sendBooking(ctx, b.id)
+  if (b.status !== 'awaiting_deposit') return sendBooking(ctx, b.id)
+  const amount = formatMinor(Number(b.deposit_minor ?? 0), ctx.settings.currency)
+  if (b.deposit_method === 'transfer') {
+    const options = await loadPaymentOptions(ctx.db, ctx.accountId)
+    if (!transferAvailable(options)) return sendBooking(ctx, b.id)
+    await say(
+      ctx,
+      transferText({
+        details: options.transfer_details,
+        amount,
+        reference: bookingRef(b.booking_number),
+        what: 'Your booking is confirmed as soon as we see the deposit.',
+      }),
+    )
+    return
+  }
+  if (!b.payment_request_id) {
+    await say(ctx, `💳 We'll send you a secure card link here shortly to pay the deposit of ${amount}.`)
+    return
+  }
   const { data: req } = await ctx.db
     .from('payment_requests')
     .select('authorization_url, status, amount_minor, currency')

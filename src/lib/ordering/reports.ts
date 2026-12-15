@@ -13,7 +13,7 @@ export interface ReportOrder {
   order_number: number | null
   status: string
   fulfilment: 'delivery' | 'pickup' | null
-  payment_method: 'online' | 'cash' | null
+  payment_method: 'online' | 'cash' | 'transfer' | null
   subtotal_minor: number
   delivery_fee_minor: number
   total_minor: number
@@ -169,7 +169,8 @@ export function summarize(orders: readonly ReportOrder[], period: Period, tz: st
     }
     const food = Number(o.subtotal_minor)
     const fee = Number(o.delivery_fee_minor)
-    const online = o.payment_method === 'online'
+    // Paid before handover (card or bank transfer) vs cash taken at the door.
+    const online = o.payment_method === 'online' || o.payment_method === 'transfer'
     day.orders++
     day.sales_minor += total
     day.food_minor += food
@@ -235,7 +236,7 @@ export function cashHeld(
 ): { rider_id: string; orders: number; cash_minor: number }[] {
   const m = new Map<string, { orders: number; cash_minor: number }>()
   for (const o of orders) {
-    if (!o.rider_id || o.status !== 'completed' || o.payment_method === 'online' || o.cash_settled_at) continue
+    if (!o.rider_id || o.status !== 'completed' || o.payment_method !== 'cash' || o.cash_settled_at) continue
     const r = m.get(o.rider_id) ?? { orders: 0, cash_minor: 0 }
     r.orders++
     r.cash_minor += Number(o.total_minor)

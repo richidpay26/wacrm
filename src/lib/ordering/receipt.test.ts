@@ -95,6 +95,13 @@ describe('buildDoc', () => {
     expect(first).not.toContain('copy')
     expect(texts(buildDoc('receipt', o, biz, { copy: true }))).toContain('Receipt (copy)')
   })
+  it('a bank transfer receipt says so, on paper and on WhatsApp', () => {
+    const o = order({ payment_method: 'transfer', payment_status: 'paid' })
+    expect(docsFor(o)).toEqual(['ticket', 'receipt'])
+    expect(texts(buildDoc('receipt', o, biz))).toContain('Paid by bank transfer|GH₵100.00')
+    expect(receiptText(o, biz)).toContain('Paid by bank transfer')
+    expect(docsFor({ ...o, status: 'awaiting_payment', payment_status: 'unpaid' })).toEqual([])
+  })
   it('no subtotal line when there is no delivery fee', () => {
     const out = texts(buildDoc('bill', order({ fulfilment: 'pickup', delivery_fee_minor: 0, subtotal_minor: 9000, total_minor: 9000 }), biz))
     expect(out).not.toContain('Subtotal')

@@ -44,7 +44,7 @@ const STATUS_STYLE: Record<BookingStatus, string> = {
   expired: "border-border bg-card text-muted-foreground",
 };
 
-type Action = "confirm" | "cancel" | "complete" | "no_show";
+type Action = "confirm" | "cancel" | "complete" | "no_show" | "send_link" | "mark_paid";
 const ACTIONS_FOR: Record<BookingStatus, Action[]> = {
   pending: ["confirm", "cancel"],
   confirmed: ["complete", "no_show", "cancel"],
@@ -54,6 +54,13 @@ const ACTIONS_FOR: Record<BookingStatus, Action[]> = {
   awaiting_deposit: ["confirm", "cancel"],
   expired: [],
 };
+
+/** Deposit steps waiting on the team: send the card link, or mark a transfer paid. */
+function depositActions(b: Booking): Action[] {
+  if (b.deposit_minor <= 0 || b.deposit_paid_at) return [];
+  if (b.deposit_method === "transfer") return b.status === "awaiting_deposit" || b.status === "expired" ? ["mark_paid"] : [];
+  return b.status === "awaiting_deposit" ? ["send_link"] : [];
+}
 
 export default function BookingsPage() {
   const t = useTranslations("Bookings.schedule");
@@ -116,10 +123,17 @@ export default function BookingsPage() {
   }, [day, load]);
 
   async function act(b: Booking, action: Action) {
+    if (
+      action === "mark_paid" &&
+      !window.confirm(t("markPaidConfirm", { ref: `B${b.booking_number}`, amount: formatMinor(b.deposit_minor, currency) }))
+    ) {
+      return;
+    }
     setBusy(b.id + action);
     try {
       const json = await send(`/api/bookings/${b.id}`, "PATCH", { action });
       if (json.data?.warning) toast.warning(json.data.warning);
+      else if (json.data?.late) toast.warning(t("done.mark_paid_late"));
       else toast.success(t(`done.${action}`));
       await load(day);
     } catch (e) {
@@ -212,7 +226,16 @@ export default function BookingsPage() {
           <h2 className="text-sm font-semibold text-foreground">{t("cancelledTitle", { count: cancelled.length })}</h2>
           <ul className="divide-y divide-border rounded-lg border border-border opacity-70">
             {cancelled.map((b) => (
-              <BookingRow key={b.id} b={b} tz={tz} locale={locale} currency={currency} canAct={false} busy={null} onAct={act} />
+              <BookingRow
+                key={b.id}
+                b={b}
+                tz={tz}
+                locale={locale}
+                currency={currency}
+                canAct={canAct && depositActions(b).length > 0}
+                busy={busy}
+                onAct={act}
+              />
             ))}
           </ul>
         </section>
@@ -282,6 +305,16 @@ function BookingRow({
                     time: clockIn(b.hold_expires_at, tz, locale),
                   })
                 : t("depositUnpaid", { amount: formatMinor(b.deposit_minor, currency) })}
+            {!b.deposit_paid_at && b.deposit_method && (
+              <span className="text-muted-foreground">
+                {". "}
+                {b.deposit_method === "transfer"
+                  ? t("depositByTransfer")
+                  : b.payment_request_id
+                    ? t("depositCardSent")
+                    : t("depositCardNeedsLink")}
+              </span>
+            )}
           </p>
         )}
         <p className="text-xs text-muted-foreground">
@@ -301,16 +334,26 @@ function BookingRow({
           </Link>
         )}
         {canAct &&
-          ACTIONS_FOR[b.status].map((a) => (
+          [...depositActions(b), ...ACTIONS_FOR[b.status]].map((a) => (
             <Button
               key={a}
               size="sm"
-              variant={a === "confirm" || a === "complete" ? "default" : "outline"}
+              variant={
+                a === "mark_paid" || (a === "send_link" && !b.payment_request_id)
+                  ? "default"
+                  : a === "confirm" || a === "complete"
+                    ? depositActions(b).length
+                      ? "outline"
+                      : "default"
+                    : "outline"
+              }
               disabled={busy !== null}
               onClick={() => onAct(b, a)}
             >
               {busy === b.id + a && <Loader2 className="h-4 w-4 animate-spin" />}
-              {t(`action.${b.status === "awaiting_deposit" && a === "confirm" ? "confirmNoDeposit" : a}`)}
+              {a === "send_link"
+                ? t(b.payment_request_id ? "action.resendLink" : "action.sendLink")
+                : t(`action.${b.status === "awaiting_deposit" && a === "confirm" ? "confirmNoDeposit" : a}`)}
             </Button>
           ))}
       </div>

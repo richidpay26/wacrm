@@ -13,6 +13,7 @@ import { Switch } from "@/components/ui/switch";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import { SettingsPanelHead } from "./settings-panel-head";
+import { PaymentOptionsCard } from "./payment-options-card";
 
 type Provider = "paystack" | "ziina";
 
@@ -284,6 +285,8 @@ export function PaymentsSettings() {
           </div>
         </CardContent>
       </Card>
+
+      <PaymentOptionsCard />
     </section>
   );
 }

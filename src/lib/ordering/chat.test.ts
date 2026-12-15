@@ -92,9 +92,10 @@ let failNextButtons = false
 
 vi.mock('@/lib/automations/admin-client', () => ({ supabaseAdmin: () => db }))
 vi.mock('@/lib/ai/config', () => ({ loadAiConfig: async () => null }))
+let onlineOk = false
 vi.mock('./payment', () => ({
-  onlinePaymentAvailable: async () => false,
-  createOrderPaymentLink: async () => null,
+  onlinePaymentAvailable: async () => onlineOk,
+  createOrderPaymentLink: async () => (onlineOk ? { id: 'req-1', url: 'https://pay.example/abc' } : null),
 }))
 vi.mock('@/lib/flows/meta-send', () => ({
   engineSendText: async (a: { text: string; conversationId: string }) => {
@@ -167,6 +168,7 @@ const last = () => sent[sent.length - 1]
 
 beforeEach(() => {
   failNextButtons = false
+  onlineOk = false
   for (const k of Object.keys(tables)) delete tables[k]
   sent.length = 0
   tables.ordering_settings = [{
@@ -533,5 +535,61 @@ describe('stock', () => {
     }
     expect(tables.orders[0].status).toBe('cart')
     expect(sent.some((m) => m.body.includes('only 1 Beef Patty Burger left'))).toBe(true)
+  })
+})
+
+describe('card and bank transfer', () => {
+  const toReview = async () => {
+    tables.ordering_settings[0].upsell_item_id = null
+    tables.ordering_settings[0].delivery_enabled = false
+    await tap(`ord:item:${BEEF}`)
+    await tap('ord:qty:1')
+    await tap('ord:checkout')
+  }
+
+  it('offers card, bank transfer and cash, and a card order waits for the team to send the link', async () => {
+    onlineOk = true
+    tables.ordering_settings[0].online_enabled = true
+    tables.payment_options = [{ account_id: ACCOUNT, transfer_enabled: true, transfer_details: 'GCB Bank\nPatty Lane Ltd\n1234567890', card_link_by_staff: true }]
+    await toReview()
+    expect(last().ids).toEqual(['ord:pay:online', 'ord:pay:transfer', 'ord:pay:cash'])
+    expect(last().body).toContain('How would you like to pay?')
+
+    await tap('ord:pay:online')
+    expect(tables.orders[0]).toMatchObject({ status: 'awaiting_payment', payment_method: 'online', payment_request_id: null, order_number: 208 })
+    expect(last().body).toContain("We'll send you a secure card payment link here shortly")
+    expect(last().body).not.toContain('https://')
+  })
+
+  it('sends the card link straight away when the bot sends card links', async () => {
+    onlineOk = true
+    tables.ordering_settings[0].online_enabled = true
+    tables.payment_options = [{ account_id: ACCOUNT, transfer_enabled: false, transfer_details: '', card_link_by_staff: false }]
+    await toReview()
+    expect(last().ids).toEqual(['ord:pay:online', 'ord:pay:cash'])
+    await tap('ord:pay:online')
+    expect(tables.orders[0]).toMatchObject({ status: 'awaiting_payment', payment_method: 'online', payment_request_id: 'req-1' })
+    expect(last().body).toContain('https://pay.example/abc')
+  })
+
+  it('a bank transfer order gets the bank details with the order number as the reference', async () => {
+    tables.payment_options = [{ account_id: ACCOUNT, transfer_enabled: true, transfer_details: 'GCB Bank\nPatty Lane Ltd\n1234567890', card_link_by_staff: true }]
+    await toReview()
+    expect(last().ids).toEqual(['ord:pay:transfer', 'ord:pay:cash'])
+    await text('bank transfer')
+    expect(tables.orders[0]).toMatchObject({ status: 'awaiting_payment', payment_method: 'transfer', payment_request_id: null })
+    expect(last().body).toContain('GCB Bank\nPatty Lane Ltd\n1234567890')
+    expect(last().body).toContain('Amount: $9.00')
+    expect(last().body).toContain('Reference: Order #208')
+    await text('track')
+    expect(last().body).toContain('#208 is waiting for payment')
+  })
+
+  it('does not offer bank transfer without bank details', async () => {
+    tables.payment_options = [{ account_id: ACCOUNT, transfer_enabled: true, transfer_details: '  ', card_link_by_staff: true }]
+    await toReview()
+    expect(last().ids).toEqual(['ord:pay:cash'])
+    await tap('ord:pay:transfer')
+    expect(tables.orders[0]).toMatchObject({ status: 'placed', payment_method: 'cash' })
   })
 })

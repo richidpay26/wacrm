@@ -34,7 +34,7 @@ export interface PrintOrder {
   order_number: number | null
   status: string
   fulfilment: 'delivery' | 'pickup' | null
-  payment_method: 'online' | 'cash' | null
+  payment_method: 'online' | 'cash' | 'transfer' | null
   payment_status: 'unpaid' | 'paid'
   currency: string
   subtotal_minor: number
@@ -199,6 +199,8 @@ export function buildDoc(kind: DocKind, o: PrintOrder, b: PrintBusiness, opts: B
     if (o.payment_method === 'online') {
       out.push({ kind: 'row', left: 'Paid online', right: money(o.total_minor) })
       if (o.payment_reference) out.push({ kind: 'text', text: `Ref ${o.payment_reference}` })
+    } else if (o.payment_method === 'transfer') {
+      out.push({ kind: 'row', left: 'Paid by bank transfer', right: money(o.total_minor) })
     } else {
       out.push({ kind: 'row', left: 'Paid in cash', right: money(o.total_minor) })
     }
@@ -239,6 +241,8 @@ export function receiptText(o: PrintOrder, b: PrintBusiness): string {
   out.push(`*Total: ${money(o.total_minor)}*`)
   if (o.payment_method === 'online') {
     out.push(`Paid online${o.payment_reference ? `, ref ${o.payment_reference}` : ''}`)
+  } else if (o.payment_method === 'transfer') {
+    out.push('Paid by bank transfer')
   } else {
     out.push('Paid in cash')
   }
