@@ -83,6 +83,12 @@ function SignupPageInner() {
       options: {
         data: {
           full_name: fullName,
+          // Read by the "Confirm signup" email template so the link returns
+          // an invited member to /join/<token>. Only a token in the shape
+          // the app issues (43-char base64url) is stored.
+          ...(inviteToken && /^[A-Za-z0-9_-]{43}$/.test(inviteToken)
+            ? { invite_token: inviteToken }
+            : {}),
         },
         emailRedirectTo,
       },

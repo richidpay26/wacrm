@@ -111,6 +111,40 @@ To make links device-independent, switch the Supabase email templates
 These links are built from the **Site URL**, so that setting must be
 your production origin.
 
+## Branded templates and sending through Resend
+
+`supabase/templates/` holds the four Supabase auth emails in the app's
+look, all using the device-independent token-hash links:
+
+| Dashboard template | File | Subject |
+|---|---|---|
+| Confirm signup | `confirmation.html` | Confirm your email for True West CRM |
+| Reset password | `recovery.html` | Reset your True West CRM password |
+| Change email address | `email_change.html` | Confirm your new email address |
+| Magic link | `magic_link.html` | Your True West CRM sign-in link |
+
+Paste each file's contents into **Authentication → Email Templates** and
+set the subject. The confirmation template sends invited members back to
+`/join/<token>`: `/signup` stores the invite token in the new user's
+metadata as `invite_token`, and the template reads `{{ .Data.invite_token }}`.
+
+Supabase's built-in mailer is limited to a few emails an hour and is
+meant for testing. To send through Resend, open **Authentication → Emails
+→ SMTP Settings**, turn on custom SMTP and fill in:
+
+| Field | Value |
+|---|---|
+| Sender email | an address on a domain verified in Resend, e.g. `no-reply@crm.example.com` |
+| Sender name | True West CRM |
+| Host | `smtp.resend.com` |
+| Port | `465` |
+| Username | `resend` |
+| Password | a Resend API key with sending access |
+
+Then raise **Authentication → Rate Limits → emails sent per hour** to suit
+your sign-up volume. The app's own emails (trial reminders) use the same
+domain through `RESEND_API_KEY` and `EMAIL_FROM`.
+
 ## Symptoms → causes
 
 | You see | Likely cause |
