@@ -1,0 +1,231 @@
+/* Public home page. The petrol bands use fixed colours on purpose: they
+ * are a brand field, not a themed surface, so they must not invert in
+ * dark mode. Everything outside the bands uses the app's own tokens. */
+
+.page {
+  --petrol: #0b5361;
+  --petrol-deep: #083f4a;
+  --petrol-ink: #e8f4f5;
+  --petrol-muted: #b9dde2;
+  --petrol-line: rgb(232 244 245 / 0.16);
+  --wall: #e4ebe9;
+  --bubble-in: #ffffff;
+  --bubble-out: #d3ecef;
+  --bubble-ink: #0f2328;
+  --bubble-meta: #5b6f73;
+  --paid: #11744a;
+}
+
+.page ::selection {
+  background: #b9dde2;
+  color: #0f2328;
+}
+
+.band {
+  background: var(--petrol);
+  color: var(--petrol-ink);
+}
+
+.bandDeep {
+  background: var(--petrol-deep);
+  color: var(--petrol-ink);
+}
+
+.muted {
+  color: var(--petrol-muted);
+}
+
+.display {
+  font-weight: 800;
+  letter-spacing: -0.035em;
+  line-height: 0.98;
+  text-wrap: balance;
+}
+
+.cta {
+  background: #f4f6f5;
+  color: #073a44;
+  transition: background-color 160ms ease, transform 160ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.cta:hover {
+  background: #ffffff;
+}
+.cta:active {
+  transform: scale(0.98);
+}
+.cta:focus-visible,
+.ghost:focus-visible {
+  outline: 2px solid #f4f6f5;
+  outline-offset: 3px;
+}
+
+.ghost {
+  color: var(--petrol-ink);
+  box-shadow: inset 0 0 0 1px var(--petrol-line);
+  transition: box-shadow 160ms ease, background-color 160ms ease;
+}
+.ghost:hover {
+  box-shadow: inset 0 0 0 1px rgb(232 244 245 / 0.45);
+  background: rgb(232 244 245 / 0.06);
+}
+
+/* ---- The phone thread ---- */
+
+.phone {
+  background: var(--wall) url("/inbox-doodle.svg") 0 0 / 240px repeat;
+  color: var(--bubble-ink);
+  border-radius: 2rem;
+  box-shadow:
+    0 0 0 8px #062f37,
+    0 30px 60px -20px rgb(2 20 24 / 0.6);
+}
+
+.chatHead {
+  background: #f7faf9;
+  border-bottom: 1px solid #d5dfdd;
+}
+
+.in,
+.out {
+  max-width: 85%;
+  border-radius: 0.9rem;
+  padding: 0.5rem 0.7rem 0.4rem;
+  font-size: 0.8125rem;
+  line-height: 1.35;
+  box-shadow: 0 1px 1px rgb(15 35 40 / 0.12);
+}
+.in {
+  background: var(--bubble-in);
+  border-top-left-radius: 0.25rem;
+  align-self: flex-start;
+}
+.out {
+  background: var(--bubble-out);
+  border-top-right-radius: 0.25rem;
+  align-self: flex-end;
+}
+.time {
+  display: block;
+  text-align: right;
+  font-size: 0.6875rem;
+  color: var(--bubble-meta);
+  margin-top: 0.15rem;
+  font-variant-numeric: tabular-nums;
+}
+.chip {
+  display: block;
+  text-align: center;
+  color: #0b5361;
+  font-weight: 600;
+  border-top: 1px solid #e1e8e6;
+  padding-top: 0.4rem;
+  margin-top: 0.45rem;
+}
+.listRow {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.3rem 0;
+  border-top: 1px solid #edf1f0;
+  font-variant-numeric: tabular-nums;
+}
+.listRow:first-of-type {
+  border-top: 0;
+}
+
+/* ---- The order ticket on the board ---- */
+
+.board {
+  /* Opaque: on small screens the board sits over the phone's edge. */
+  background: #115f6d;
+  box-shadow: inset 0 0 0 1px var(--petrol-line);
+  border-radius: 1rem;
+}
+.ticket {
+  background: #ffffff;
+  color: #0f2328;
+  border-radius: 0.7rem;
+  box-shadow: 0 12px 28px -14px rgb(2 20 24 / 0.7);
+  font-variant-numeric: tabular-nums;
+}
+/* The ticket's status band: a full-width header strip, not a side bar. */
+.ticketHead {
+  background: #def3e8;
+  color: #0d5c3a;
+  border-radius: 0.7rem 0.7rem 0 0;
+}
+.paid {
+  color: var(--paid);
+  background: #def3e8;
+}
+
+/* One authored moment: the hero order plays once, in sequence. */
+.arrive {
+  animation: arrive 520ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.land {
+  animation: land 700ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.98);
+    filter: blur(3px);
+  }
+}
+@keyframes land {
+  from {
+    opacity: 0;
+    transform: translateX(-28px) rotate(-2deg);
+    filter: blur(4px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .arrive,
+  .land {
+    animation: none;
+  }
+}
+
+/* ---- Light sections ---- */
+
+.rule {
+  border-top: 1px solid var(--border);
+}
+
+.tabs {
+  scrollbar-width: none;
+}
+.tabs::-webkit-scrollbar {
+  display: none;
+}
+.tab[aria-selected="true"] {
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+
+.faq summary {
+  list-style: none;
+  cursor: pointer;
+}
+.faq summary::-webkit-details-marker {
+  display: none;
+}
+.faq summary:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 4px;
+  border-radius: 4px;
+}
+.faq[open] .plus {
+  transform: rotate(45deg);
+}
+.plus {
+  transition: transform 200ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.tick {
+  display: inline-block;
+  vertical-align: -1px;
+  margin-left: 0.2rem;
+  color: #2a8fd0;
+}

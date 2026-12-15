@@ -47,3 +47,4 @@ supabase/.temp/
 deploy/.env.build
 dist-plesk/
 wacrm-plesk.zip
+.impeccable/review/

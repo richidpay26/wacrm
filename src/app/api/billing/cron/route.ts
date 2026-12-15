@@ -3,13 +3,15 @@ import { NextResponse } from 'next/server'
 import { supabaseAdmin } from '@/lib/automations/admin-client'
 import { chargeAuthorization, verifyTransaction } from '@/lib/payments/paystack'
 import { renewSubscriptions } from '@/lib/platform/subscription'
+import { sendTrialReminders } from '@/lib/platform/trial-reminders'
 
 export const maxDuration = 300
 
 /**
  * GET /api/billing/cron: renew subscriptions from saved cards and re-check
  * payments still pending. Auth: x-cron-secret = AUTOMATION_CRON_SECRET.
- * Run it every hour; each card is tried at most once a day.
+ * Run it every hour; each card is tried at most once a day. Also emails
+ * trial reminders (3 days before the trial ends, and when it ends).
  */
 export async function GET(request: Request) {
   const expected = process.env.AUTOMATION_CRON_SECRET
@@ -20,8 +22,13 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }
   try {
-    const result = await renewSubscriptions(supabaseAdmin(), { verify: verifyTransaction, charge: chargeAuthorization })
-    return NextResponse.json({ ok: true, ...result })
+    const db = supabaseAdmin()
+    const result = await renewSubscriptions(db, { verify: verifyTransaction, charge: chargeAuthorization })
+    const trial_emails = await sendTrialReminders(db).catch((err) => {
+      console.error('[billing/cron] trial reminders', err)
+      return { sent: 0, failed: 0 }
+    })
+    return NextResponse.json({ ok: true, ...result, trial_emails })
   } catch (err) {
     console.error('[billing/cron]', err)
     return NextResponse.json({ error: 'renewal sweep failed' }, { status: 500 })

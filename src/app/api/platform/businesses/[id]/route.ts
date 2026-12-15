@@ -6,6 +6,8 @@ import { percentToBps } from '@/lib/platform/commission'
 import { loadBusinesses } from '@/lib/platform/overview'
 import { isUuid } from '@/lib/ordering/validate'
 import { isBusinessType, presetFor } from '@/lib/platform/presets'
+import { forgetBotsAllowed } from '@/lib/platform/subscription'
+import { parseSubscriptionChange, planPatchFor } from '@/lib/platform/subscription-admin'
 
 const notFound = () => NextResponse.json({ error: 'Not found' }, { status: 404 })
 
@@ -33,7 +35,13 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
   }
 }
 
-/** PATCH /api/platform/businesses/:id: { name?, business_type?, commission_percent? } */
+/**
+ * PATCH /api/platform/businesses/:id:
+ * { name?, business_type?, commission_percent?, subscription? }
+ * subscription is one of { action: 'extend_trial', days }, { action:
+ * 'add_months', months } (paid outside the app) or { action: 'set_mode',
+ * mode: 'managed' | 'subscription' }.
+ */
 export async function PATCH(request: Request, context: { params: Promise<{ id: string }> }) {
   try {
     const { userId } = await requirePlatformAdmin()
@@ -92,11 +100,25 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
       if (bps === null) return NextResponse.json({ error: 'Commission must be a percent between 0 and 50, with up to 2 decimals.' }, { status: 400 })
       plan.commission_bps = bps
     }
+    if (body.subscription !== undefined) {
+      const change = parseSubscriptionChange(body.subscription)
+      if (typeof change === 'string') return NextResponse.json({ error: change }, { status: 400 })
+      const { data: current, error: readErr } = await db
+        .from('account_plans')
+        .select('billing_mode, trial_ends_at, paid_until')
+        .eq('account_id', id)
+        .maybeSingle()
+      if (readErr) throw readErr
+      const patch = planPatchFor(change, current, new Date())
+      if (typeof patch === 'string') return NextResponse.json({ error: patch }, { status: 400 })
+      Object.assign(plan, patch)
+    }
     if (Object.keys(plan).length) {
       const { error } = await db
         .from('account_plans')
         .upsert({ account_id: id, created_by: userId, ...plan }, { onConflict: 'account_id', ignoreDuplicates: false })
       if (error) throw error
+      forgetBotsAllowed(id)
     }
     const [business] = await loadBusinesses(db, id)
     return NextResponse.json({ data: business })

@@ -70,6 +70,8 @@ export default function PlatformBusinessPage() {
 
       <PlanForm key={`${business.business_type}-${business.commission_bps}-${business.name}`} business={business} onSaved={setBusiness} />
 
+      <SubscriptionControls business={business} onSaved={setBusiness} />
+
       {business.managed && (
       <section className="space-y-3 rounded-lg border border-border bg-card p-5" aria-labelledby="access-h">
         <div>
@@ -158,6 +160,114 @@ function PlanForm({ business, onSaved }: { business: Business; onSaved: (b: Busi
         {business.managed ? "Save plan" : "Put on a plan"}
       </Button>
     </form>
+  );
+}
+
+const SUB_STATE = {
+  trialing: "On a free trial",
+  active: "Paid",
+  grace: "Payment due, bots still on",
+  lapsed: "Not paid, bots paused",
+  managed: "",
+} as const;
+
+function longDate(iso: string | null): string {
+  return iso ? new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" }) : "";
+}
+
+/** Trial and subscription controls for the platform owner. */
+function SubscriptionControls({ business, onSaved }: { business: Business; onSaved: (b: Business) => void }) {
+  const [days, setDays] = useState("7");
+  const [months, setMonths] = useState("1");
+  const [busy, setBusy] = useState<string | null>(null);
+  const sub = business.subscription ?? null;
+
+  async function change(key: string, subscription: Record<string, unknown>, done: string) {
+    setBusy(key);
+    try {
+      const res = await fetch(`/api/platform/businesses/${business.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ subscription }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        toast.error(json.error ?? "Could not save.");
+        return;
+      }
+      onSaved(json.data);
+      toast.success(done);
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  function setMode(mode: "managed" | "subscription") {
+    const ask =
+      mode === "managed"
+        ? `Make ${business.name} a managed business? It stops needing a subscription and its bots keep running.`
+        : `Move ${business.name} to a subscription? If it has no time left, it gets a new free trial.`;
+    if (window.confirm(ask)) void change("mode", { action: "set_mode", mode }, mode === "managed" ? "Now managed" : "Now on a subscription");
+  }
+
+  return (
+    <section className="space-y-4 rounded-lg border border-border bg-card p-5" aria-labelledby="sub-h">
+      <div>
+        <h2 id="sub-h" className="font-semibold text-foreground">Subscription</h2>
+        <p className="text-sm text-muted-foreground">
+          {sub
+            ? `${SUB_STATE[sub.state]}${sub.ends_at ? `. Runs until ${longDate(sub.ends_at)}` : ""}${
+                sub.state === "trialing" || sub.state === "active" || sub.state === "grace" ? `, bots pause after ${longDate(sub.grace_ends_at)}.` : "."
+              }`
+            : "Managed. No subscription is needed and the bots always run."}
+        </p>
+      </div>
+
+      {sub && (
+        <div className="grid gap-4 sm:grid-cols-2">
+          <form
+            className="space-y-1.5"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void change("trial", { action: "extend_trial", days: Number(days) }, "Trial extended");
+            }}
+          >
+            <Label htmlFor="s-days">Extend the free trial (days)</Label>
+            <div className="flex gap-2">
+              <Input id="s-days" inputMode="numeric" value={days} onChange={(e) => setDays(e.target.value)} className="w-20" />
+              <Button type="submit" variant="outline" disabled={busy !== null}>
+                {busy === "trial" && <Loader2 className="h-4 w-4 animate-spin" />}
+                Extend trial
+              </Button>
+            </div>
+          </form>
+          <form
+            className="space-y-1.5"
+            onSubmit={(e) => {
+              e.preventDefault();
+              const n = Number(months);
+              if (window.confirm(`Add ${n} paid ${n === 1 ? "month" : "months"} to ${business.name}? Use this when they paid you outside the app.`)) {
+                void change("months", { action: "add_months", months: n }, "Paid months added");
+              }
+            }}
+          >
+            <Label htmlFor="s-months">Add paid months (paid outside the app)</Label>
+            <div className="flex gap-2">
+              <Input id="s-months" inputMode="numeric" value={months} onChange={(e) => setMonths(e.target.value)} className="w-20" />
+              <Button type="submit" variant="outline" disabled={busy !== null}>
+                {busy === "months" && <Loader2 className="h-4 w-4 animate-spin" />}
+                Add months
+              </Button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      <Button variant="ghost" className="px-0 text-primary hover:bg-transparent hover:underline" disabled={busy !== null} onClick={() => setMode(sub ? "managed" : "subscription")}>
+        {busy === "mode" && <Loader2 className="h-4 w-4 animate-spin" />}
+        {sub ? "Make it a managed business" : "Move it to a subscription"}
+      </Button>
+    </section>
   );
 }
 
