@@ -3293,7 +3293,13 @@
       "noRider": "No rider (we deliver it)",
       "riderOffDuty": "{name} (off duty)",
       "sendToRider": "Send to {name}",
-      "addRidersHint": "Add riders to send them deliveries on WhatsApp"
+      "addRidersHint": "Add riders to send them deliveries on WhatsApp",
+      "print": "Print",
+      "connectPrinter": "Connect printer",
+      "autoPrintOn": "Auto-print on",
+      "autoPrintOff": "Auto-print off",
+      "autoPrintHint": "New orders print a kitchen ticket on {name} while this page is open.",
+      "autoPrintFailed": "Could not print order {ref}. Check the printer is on and has paper."
     },
     "menu": {
       "back": "Orders",
@@ -3419,7 +3425,17 @@
       "lateHint": "A closing time earlier than the opening time runs past midnight.",
       "closedMessage": "Message while closed",
       "closedMessagePlaceholder": "Sorry, the kitchen is closed right now.",
-      "closedMessageHint": "When you open next is added to this message."
+      "closedMessageHint": "When you open next is added to this message.",
+      "receiptTitle": "Receipts",
+      "receiptIntro": "Printed at the top of bills and receipts, and in WhatsApp receipts. Every receipt says it is not a VAT invoice.",
+      "businessPhone": "Business phone",
+      "businessAddress": "Address",
+      "businessAddressPlaceholder": "Shop 4, Oxford Street, Osu, Accra",
+      "receiptFooter": "Message at the bottom",
+      "receiptFooterPlaceholder": "Thank you for ordering with us",
+      "receiptFooterHint": "Printed under the total.",
+      "receiptWhatsapp": "Send receipts on WhatsApp",
+      "receiptWhatsappHint": "Sent when an online payment comes in, or when a cash order is completed."
     },
     "riders": {
       "back": "Back to orders",
@@ -3561,7 +3577,8 @@
       "openMap": "Open in Maps",
       "rider": "Rider: {name}",
       "openChat": "Open chat",
-      "timeline": "Timeline"
+      "timeline": "Timeline",
+      "print": "Print ticket or receipt"
     },
     "customers": {
       "title": "Customers",
@@ -3643,6 +3660,40 @@
         "marketing": "Marketing",
         "other": "Other"
       }
+    },
+    "print": {
+      "title": "Print order {ref}",
+      "back": "Back to orders",
+      "loading": "Loading the order",
+      "noDocs": "Nothing to print for this order. Tickets appear once an order reaches the board, receipts once it is paid.",
+      "document": "What to print",
+      "docTicket": "Kitchen ticket",
+      "docTicketHint": "For the kitchen: items and notes, no prices.",
+      "docBill": "Bill",
+      "docBillHint": "What the customer owes. Goes out with a cash order.",
+      "docReceipt": "Receipt",
+      "docReceiptHint": "Proof of payment, once the order is paid.",
+      "paper": "Paper width",
+      "paper58": "58 mm",
+      "paper80": "80 mm",
+      "copyNote": "A receipt for this order was printed before, so this one is marked as a copy.",
+      "browserPrint": "Print or save as PDF",
+      "browserHint": "Opens your device's print window. Pick the receipt printer, or Save as PDF to check the layout without one.",
+      "btTitle": "Bluetooth printer",
+      "btConnect": "Connect printer",
+      "btConnected": "Connected to {name}",
+      "btPrint": "Print on Bluetooth printer",
+      "btDisconnect": "Disconnect",
+      "btHint": "Works in Chrome on Android and computers. Turn the printer on, tap Connect printer and pick it from the list.",
+      "btUnsupported": "This browser can't reach Bluetooth printers. Use Chrome on Android or a computer, or the iPhone option below.",
+      "printed": "Sent to the printer",
+      "iosTitle": "iPhone and iPad",
+      "passprnt": "Print with Star PassPRNT",
+      "passprntHint": "Needs the free Star PassPRNT app and a Star printer.",
+      "androidTitle": "Other Bluetooth printers on Android",
+      "rawbt": "Print with RawBT",
+      "rawbtHint": "For printers that don't show up under Connect printer. Needs the RawBT app.",
+      "previewLabel": "{doc} preview"
     }
   },
   "WhatsAppTokenAlert": {
@@ -3657,7 +3708,8 @@
       "editMenu": "Products and settings",
       "offNoticeLink": "Set up your products",
       "colCooking": "Preparing",
-      "emptyCooking": "Nothing being prepared"
+      "emptyCooking": "Nothing being prepared",
+      "autoPrintHint": "New orders print a packing slip on {name} while this page is open."
     },
     "menu": {
       "title": "Products",
@@ -3689,6 +3741,10 @@
     },
     "accounting": {
       "colFood": "Products"
+    },
+    "print": {
+      "docTicket": "Packing slip",
+      "docTicketHint": "For the team packing it: items and notes, no prices."
     }
   },
   "Bookings": {

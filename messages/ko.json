@@ -3293,7 +3293,13 @@
       "noRider": "배달원 없음 (직접 배달)",
       "riderOffDuty": "{name} (근무 외)",
       "sendToRider": "{name} 님에게 보내기",
-      "addRidersHint": "배달원을 추가하면 WhatsApp으로 배달을 보낼 수 있습니다"
+      "addRidersHint": "배달원을 추가하면 WhatsApp으로 배달을 보낼 수 있습니다",
+      "print": "인쇄",
+      "connectPrinter": "프린터 연결",
+      "autoPrintOn": "자동 인쇄 켜짐",
+      "autoPrintOff": "자동 인쇄 꺼짐",
+      "autoPrintHint": "이 페이지가 열려 있는 동안 새 주문의 주방 티켓을 {name}에서 인쇄합니다.",
+      "autoPrintFailed": "주문 {ref}을(를) 인쇄하지 못했습니다. 프린터 전원과 용지를 확인하세요."
     },
     "menu": {
       "back": "주문",
@@ -3419,7 +3425,17 @@
       "lateHint": "닫는 시간이 여는 시간보다 이르면 자정을 넘겨 영업합니다.",
       "closedMessage": "영업 종료 시 메시지",
       "closedMessagePlaceholder": "죄송합니다. 지금은 주방이 닫혀 있습니다.",
-      "closedMessageHint": "이 메시지 뒤에 다음 영업 시작 시간이 붙습니다."
+      "closedMessageHint": "이 메시지 뒤에 다음 영업 시작 시간이 붙습니다.",
+      "receiptTitle": "영수증",
+      "receiptIntro": "청구서와 영수증 상단, WhatsApp 영수증에 표시됩니다. 모든 영수증에는 부가세 계산서가 아니라고 적힙니다.",
+      "businessPhone": "사업장 전화번호",
+      "businessAddress": "주소",
+      "businessAddressPlaceholder": "서울시 중구 세종대로 1",
+      "receiptFooter": "하단 문구",
+      "receiptFooterPlaceholder": "주문해 주셔서 감사합니다",
+      "receiptFooterHint": "합계 아래에 인쇄됩니다.",
+      "receiptWhatsapp": "WhatsApp으로 영수증 보내기",
+      "receiptWhatsappHint": "온라인 결제가 들어오거나 현금 주문이 완료되면 보냅니다."
     },
     "riders": {
       "back": "주문으로 돌아가기",
@@ -3561,7 +3577,8 @@
       "openMap": "지도에서 열기",
       "rider": "배달원: {name}",
       "openChat": "채팅 열기",
-      "timeline": "진행 기록"
+      "timeline": "진행 기록",
+      "print": "티켓 또는 영수증 인쇄"
     },
     "customers": {
       "title": "고객",
@@ -3643,6 +3660,40 @@
         "marketing": "마케팅",
         "other": "기타"
       }
+    },
+    "print": {
+      "title": "주문 {ref} 인쇄",
+      "back": "주문으로 돌아가기",
+      "loading": "주문을 불러오는 중",
+      "noDocs": "이 주문은 인쇄할 것이 없습니다. 티켓은 주문이 보드에 올라오면, 영수증은 결제가 끝나면 나타납니다.",
+      "document": "인쇄할 문서",
+      "docTicket": "주방 티켓",
+      "docTicketHint": "주방용: 품목과 메모, 가격 없음.",
+      "docBill": "청구서",
+      "docBillHint": "고객이 낼 금액. 현금 주문과 함께 나갑니다.",
+      "docReceipt": "영수증",
+      "docReceiptHint": "결제가 끝난 주문의 결제 증빙.",
+      "paper": "용지 폭",
+      "paper58": "58 mm",
+      "paper80": "80 mm",
+      "copyNote": "이 주문의 영수증을 이미 인쇄했으므로 이번 영수증에는 사본 표시가 붙습니다.",
+      "browserPrint": "인쇄 또는 PDF로 저장",
+      "browserHint": "기기의 인쇄 창을 엽니다. 영수증 프린터를 고르거나, 프린터 없이 확인하려면 PDF로 저장을 고르세요.",
+      "btTitle": "블루투스 프린터",
+      "btConnect": "프린터 연결",
+      "btConnected": "{name}에 연결됨",
+      "btPrint": "블루투스 프린터로 인쇄",
+      "btDisconnect": "연결 해제",
+      "btHint": "Android와 컴퓨터의 Chrome에서 작동합니다. 프린터를 켜고 프린터 연결을 누른 뒤 목록에서 고르세요.",
+      "btUnsupported": "이 브라우저는 블루투스 프린터를 쓸 수 없습니다. Android나 컴퓨터의 Chrome, 또는 아래 iPhone 방법을 쓰세요.",
+      "printed": "프린터로 보냈습니다",
+      "iosTitle": "iPhone 및 iPad",
+      "passprnt": "Star PassPRNT로 인쇄",
+      "passprntHint": "무료 Star PassPRNT 앱과 Star 프린터가 필요합니다.",
+      "androidTitle": "Android의 다른 블루투스 프린터",
+      "rawbt": "RawBT로 인쇄",
+      "rawbtHint": "프린터 연결에 나타나지 않는 프린터용입니다. RawBT 앱이 필요합니다.",
+      "previewLabel": "{doc} 미리보기"
     }
   },
   "WhatsAppTokenAlert": {
@@ -3657,7 +3708,8 @@
       "editMenu": "상품 및 설정",
       "offNoticeLink": "상품 등록하기",
       "colCooking": "준비 중",
-      "emptyCooking": "준비 중인 주문이 없습니다"
+      "emptyCooking": "준비 중인 주문이 없습니다",
+      "autoPrintHint": "이 페이지가 열려 있는 동안 새 주문의 포장 전표를 {name}에서 인쇄합니다."
     },
     "menu": {
       "title": "상품",
@@ -3689,6 +3741,10 @@
     },
     "accounting": {
       "colFood": "상품"
+    },
+    "print": {
+      "docTicket": "포장 전표",
+      "docTicketHint": "포장 담당용: 품목과 메모, 가격 없음."
     }
   },
   "Bookings": {

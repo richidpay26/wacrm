@@ -16,6 +16,8 @@ import {
   MessageSquare,
   Minus,
   Plus,
+  Printer,
+  Bluetooth,
   ShoppingBag,
   X,
 } from "lucide-react";
@@ -28,6 +30,9 @@ import { formatMinor } from "@/lib/payments/format";
 import { cn } from "@/lib/utils";
 import type { KitchenAction, OrderStatus } from "@/lib/ordering/logic";
 import { useOrdersT } from "@/hooks/use-orders-t";
+import { readAutoPrint, readPaper, saveAutoPrint, useBluetoothPrinter } from "@/hooks/use-bluetooth-printer";
+import { connectPrinter, connectedPrinterName } from "@/lib/ordering/bluetooth-printer";
+import { autoPrintTicket } from "@/lib/ordering/print-client";
 
 interface BoardOrder {
   id: string;
@@ -122,6 +127,13 @@ export default function OrdersBoardPage() {
         if (fresh.length) {
           toast.success(t("newOrderToast", { count: fresh.length }));
           if (window.localStorage.getItem(SOUND_KEY) === "on") beep();
+          if (readAutoPrint() && connectedPrinterName()) {
+            const paper = readPaper();
+            for (const id of fresh) {
+              const n = json.data.find((o) => o.id === id)?.order_number;
+              await autoPrintTicket(id, paper).catch(() => toast.error(t("autoPrintFailed", { ref: n ? `#${n}` : "" })));
+            }
+          }
         }
       }
       seen.current = new Set([...(seen.current ?? []), ...placedIds]);
@@ -230,6 +242,7 @@ export default function OrdersBoardPage() {
           <p className="mt-1 text-sm text-muted-foreground">{t("description")}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <PrinterControl t={t} />
           <Button variant="outline" onClick={toggleSound} aria-pressed={sound}>
             {sound ? <Bell className="h-4 w-4" /> : <BellOff className="h-4 w-4" />}
             {sound ? t("soundOn") : t("soundOff")}
@@ -409,6 +422,53 @@ function Column({
   );
 }
 
+/** Connect a Bluetooth printer for this tab, then choose whether new orders print themselves. */
+function PrinterControl({ t }: { t: T }) {
+  const printer = useBluetoothPrinter();
+  const [auto, setAuto] = useState(false);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    setAuto(readAutoPrint());
+  }, []);
+  if (!printer.supported) return null;
+  if (!printer.name) {
+    return (
+      <Button
+        variant="outline"
+        disabled={busy}
+        onClick={async () => {
+          setBusy(true);
+          try {
+            await connectPrinter();
+          } catch (e) {
+            toast.error((e as Error).message);
+          } finally {
+            setBusy(false);
+          }
+        }}
+      >
+        {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Bluetooth className="h-4 w-4" />}
+        {t("connectPrinter")}
+      </Button>
+    );
+  }
+  return (
+    <Button
+      variant="outline"
+      aria-pressed={auto}
+      title={t("autoPrintHint", { name: printer.name })}
+      onClick={() => {
+        const next = !auto;
+        setAuto(next);
+        saveAutoPrint(next);
+      }}
+    >
+      <Printer className={cn("h-4 w-4", auto && "text-status-good")} />
+      {auto ? t("autoPrintOn") : t("autoPrintOff")}
+    </Button>
+  );
+}
+
 function Ticket({ order: o, now, t, children }: { order: BoardOrder; now: number; t: T; children?: React.ReactNode }) {
   const since = minutesSince(o.placed_at ?? o.created_at, now);
   const due =
@@ -493,10 +553,18 @@ function Ticket({ order: o, now, t, children }: { order: BoardOrder; now: number
             </span>
           )}
         </span>
+        <Link
+          href={`/orders/print/${o.id}`}
+          className="ml-auto shrink-0 rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+          aria-label={t("print")}
+          title={t("print")}
+        >
+          <Printer className="h-4 w-4" />
+        </Link>
         {o.conversation_id && (
           <Link
             href={`/inbox?c=${o.conversation_id}`}
-            className="ml-auto shrink-0 rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+            className="shrink-0 rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
             aria-label={t("openChat")}
             title={t("openChat")}
           >

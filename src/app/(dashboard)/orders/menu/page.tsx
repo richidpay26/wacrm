@@ -77,6 +77,10 @@ interface Settings {
   timezone: string;
   opening_hours: Partial<Record<Day, [string, string][]>> | null;
   closed_message: string;
+  business_phone: string;
+  business_address: string;
+  receipt_footer: string;
+  receipt_whatsapp: boolean;
 }
 
 const DAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const;
@@ -1010,6 +1014,31 @@ function SettingsForm({
           <Input id="review" type="url" value={s.review_url} onChange={(e) => set("review_url", e.target.value)} placeholder="https://g.page/r/…/review" />
           <p className="text-xs text-muted-foreground">{t("reviewHint")}</p>
         </div>
+      </section>
+
+      <section className="space-y-3">
+        <h2 className="text-sm font-semibold text-foreground">{t("receiptTitle")}</h2>
+        <p className="text-xs text-muted-foreground">{t("receiptIntro")}</p>
+        <div className="space-y-1.5">
+          <Label htmlFor="biz-phone">{t("businessPhone")}</Label>
+          <Input id="biz-phone" type="tel" className="max-w-xs" value={s.business_phone ?? ""} onChange={(e) => set("business_phone", e.target.value)} placeholder="+233 24 000 0000" />
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="biz-address">{t("businessAddress")}</Label>
+          <Input id="biz-address" value={s.business_address ?? ""} onChange={(e) => set("business_address", e.target.value)} placeholder={t("businessAddressPlaceholder")} />
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="receipt-footer">{t("receiptFooter")}</Label>
+          <Input id="receipt-footer" value={s.receipt_footer ?? ""} onChange={(e) => set("receipt_footer", e.target.value)} placeholder={t("receiptFooterPlaceholder")} />
+          <p className="text-xs text-muted-foreground">{t("receiptFooterHint")}</p>
+        </div>
+        <label className={row}>
+          <span>
+            <span className="block text-sm font-medium text-foreground">{t("receiptWhatsapp")}</span>
+            <span className="block text-xs text-muted-foreground">{t("receiptWhatsappHint")}</span>
+          </span>
+          <Switch checked={s.receipt_whatsapp ?? true} onCheckedChange={(v) => set("receipt_whatsapp", v)} />
+        </label>
       </section>
 
       {canEdit && (

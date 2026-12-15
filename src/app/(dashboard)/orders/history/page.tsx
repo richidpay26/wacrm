@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useFormatter } from "next-intl";
-import { ChevronLeft, ChevronRight, Loader2, MapPin, MessageSquare, Phone, Search } from "lucide-react";
+import { ChevronLeft, ChevronRight, Loader2, MapPin, MessageSquare, Phone, Printer, Search } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -292,6 +292,12 @@ export default function OrderHistoryPage() {
                     <Link href={`/inbox?c=${open.conversation_id}`} className="mt-3 inline-flex items-center gap-1.5 text-primary underline underline-offset-2">
                       <MessageSquare className="size-3.5" />
                       {t("openChat")}
+                    </Link>
+                  )}
+                  {!["cart", "awaiting_payment"].includes(open.status) && (
+                    <Link href={`/orders/print/${open.id}`} className="mt-2 flex w-fit items-center gap-1.5 text-primary underline underline-offset-2">
+                      <Printer className="size-3.5" />
+                      {t("print")}
                     </Link>
                   )}
                 </section>

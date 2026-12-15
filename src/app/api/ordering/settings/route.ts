@@ -10,7 +10,7 @@ export async function GET() {
     const { supabase, accountId } = await getCurrentAccount()
     const { data } = await supabase
       .from('ordering_settings')
-      .select('is_enabled, business_name, welcome_text, trigger_keywords, currency, delivery_enabled, pickup_enabled, delivery_fee_minor, cash_enabled, online_enabled, upsell_item_id, upsell_text, review_url, default_ready_minutes, timezone, opening_hours, closed_message')
+      .select('is_enabled, business_name, welcome_text, trigger_keywords, currency, delivery_enabled, pickup_enabled, delivery_fee_minor, cash_enabled, online_enabled, upsell_item_id, upsell_text, review_url, default_ready_minutes, timezone, opening_hours, closed_message, business_phone, business_address, receipt_footer, receipt_whatsapp')
       .eq('account_id', accountId)
       .maybeSingle()
     const { data: pay } = await supabaseAdmin()
@@ -59,7 +59,7 @@ export async function PUT(request: Request) {
     const { data, error } = await db
       .from('ordering_settings')
       .upsert({ account_id: accountId, ...v }, { onConflict: 'account_id' })
-      .select('is_enabled, business_name, welcome_text, trigger_keywords, currency, delivery_enabled, pickup_enabled, delivery_fee_minor, cash_enabled, online_enabled, upsell_item_id, upsell_text, review_url, default_ready_minutes, timezone, opening_hours, closed_message')
+      .select('is_enabled, business_name, welcome_text, trigger_keywords, currency, delivery_enabled, pickup_enabled, delivery_fee_minor, cash_enabled, online_enabled, upsell_item_id, upsell_text, review_url, default_ready_minutes, timezone, opening_hours, closed_message, business_phone, business_address, receipt_footer, receipt_whatsapp')
       .single()
     if (error) {
       console.error('[ordering/settings PUT]', error)

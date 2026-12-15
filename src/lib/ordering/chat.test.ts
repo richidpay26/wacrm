@@ -282,7 +282,11 @@ describe('WhatsApp ordering conversation', () => {
     expect(await riderTap(`ord:rd:done:${order.id}`)).toEqual({ consumed: true })
     expect(order.status).toBe('completed')
     const toCustomer = sent.filter((m) => m.to === 'conv-1')
-    expect(toCustomer.at(-2)?.body).toContain('Order #208 has been delivered. Thank you for ordering from Patty Lane!')
+    expect(toCustomer.at(-3)?.body).toContain('Order #208 has been delivered. Thank you for ordering from Patty Lane!')
+    // Cash was taken on delivery, so the customer gets their receipt.
+    expect(toCustomer.at(-2)?.body).toContain('*Receipt for order #208*')
+    expect(toCustomer.at(-2)?.body).toContain('Paid in cash')
+    expect(toCustomer.at(-2)?.body).toContain('Not a VAT invoice')
     expect(toCustomer.at(-1)?.body).toContain('https://g.page/r/patty/review')
     expect(last().to).toBe('conv-r')
     expect(last().body).toContain('#208 marked as delivered')

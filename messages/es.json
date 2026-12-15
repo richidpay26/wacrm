@@ -3293,7 +3293,13 @@
       "noRider": "Sin repartidor (lo entregamos)",
       "riderOffDuty": "{name} (fuera de turno)",
       "sendToRider": "Enviar a {name}",
-      "addRidersHint": "Añade repartidores para enviarles pedidos por WhatsApp"
+      "addRidersHint": "Añade repartidores para enviarles pedidos por WhatsApp",
+      "print": "Imprimir",
+      "connectPrinter": "Conectar impresora",
+      "autoPrintOn": "Impresión automática activada",
+      "autoPrintOff": "Impresión automática desactivada",
+      "autoPrintHint": "Los pedidos nuevos imprimen un ticket de cocina en {name} mientras esta página está abierta.",
+      "autoPrintFailed": "No se pudo imprimir el pedido {ref}. Revisa que la impresora esté encendida y tenga papel."
     },
     "menu": {
       "back": "Pedidos",
@@ -3419,7 +3425,17 @@
       "lateHint": "Una hora de cierre anterior a la de apertura pasa de medianoche.",
       "closedMessage": "Mensaje cuando está cerrado",
       "closedMessagePlaceholder": "Lo sentimos, la cocina está cerrada ahora mismo.",
-      "closedMessageHint": "A este mensaje se le añade cuándo vuelves a abrir."
+      "closedMessageHint": "A este mensaje se le añade cuándo vuelves a abrir.",
+      "receiptTitle": "Recibos",
+      "receiptIntro": "Se imprime arriba en cuentas y recibos, y en los recibos por WhatsApp. Cada recibo indica que no es una factura con IVA.",
+      "businessPhone": "Teléfono del negocio",
+      "businessAddress": "Dirección",
+      "businessAddressPlaceholder": "Local 4, Calle Mayor, Madrid",
+      "receiptFooter": "Mensaje al pie",
+      "receiptFooterPlaceholder": "Gracias por tu pedido",
+      "receiptFooterHint": "Se imprime debajo del total.",
+      "receiptWhatsapp": "Enviar recibos por WhatsApp",
+      "receiptWhatsappHint": "Se envía cuando llega un pago en línea o cuando se completa un pedido en efectivo."
     },
     "riders": {
       "back": "Volver a pedidos",
@@ -3561,7 +3577,8 @@
       "openMap": "Abrir en Maps",
       "rider": "Repartidor: {name}",
       "openChat": "Abrir chat",
-      "timeline": "Cronología"
+      "timeline": "Cronología",
+      "print": "Imprimir ticket o recibo"
     },
     "customers": {
       "title": "Clientes",
@@ -3643,6 +3660,40 @@
         "marketing": "Marketing",
         "other": "Otros"
       }
+    },
+    "print": {
+      "title": "Imprimir pedido {ref}",
+      "back": "Volver a pedidos",
+      "loading": "Cargando el pedido",
+      "noDocs": "No hay nada que imprimir para este pedido. Los tickets aparecen cuando el pedido llega al tablero y los recibos cuando está pagado.",
+      "document": "Qué imprimir",
+      "docTicket": "Ticket de cocina",
+      "docTicketHint": "Para la cocina: productos y notas, sin precios.",
+      "docBill": "Cuenta",
+      "docBillHint": "Lo que debe el cliente. Acompaña a un pedido en efectivo.",
+      "docReceipt": "Recibo",
+      "docReceiptHint": "Comprobante de pago, una vez pagado el pedido.",
+      "paper": "Ancho del papel",
+      "paper58": "58 mm",
+      "paper80": "80 mm",
+      "copyNote": "Ya se imprimió un recibo de este pedido, así que este sale marcado como copia.",
+      "browserPrint": "Imprimir o guardar como PDF",
+      "browserHint": "Abre la ventana de impresión del dispositivo. Elige la impresora de recibos, o Guardar como PDF para revisar el diseño sin impresora.",
+      "btTitle": "Impresora Bluetooth",
+      "btConnect": "Conectar impresora",
+      "btConnected": "Conectada a {name}",
+      "btPrint": "Imprimir en la impresora Bluetooth",
+      "btDisconnect": "Desconectar",
+      "btHint": "Funciona en Chrome en Android y en computadoras. Enciende la impresora, toca Conectar impresora y elígela de la lista.",
+      "btUnsupported": "Este navegador no puede usar impresoras Bluetooth. Usa Chrome en Android o en una computadora, o la opción para iPhone de abajo.",
+      "printed": "Enviado a la impresora",
+      "iosTitle": "iPhone y iPad",
+      "passprnt": "Imprimir con Star PassPRNT",
+      "passprntHint": "Requiere la app gratuita Star PassPRNT y una impresora Star.",
+      "androidTitle": "Otras impresoras Bluetooth en Android",
+      "rawbt": "Imprimir con RawBT",
+      "rawbtHint": "Para impresoras que no aparecen en Conectar impresora. Requiere la app RawBT.",
+      "previewLabel": "Vista previa: {doc}"
     }
   },
   "WhatsAppTokenAlert": {
@@ -3657,7 +3708,8 @@
       "editMenu": "Productos y ajustes",
       "offNoticeLink": "Configura tus productos",
       "colCooking": "En preparación",
-      "emptyCooking": "Nada en preparación"
+      "emptyCooking": "Nada en preparación",
+      "autoPrintHint": "Los pedidos nuevos imprimen una hoja de preparación en {name} mientras esta página está abierta."
     },
     "menu": {
       "title": "Productos",
@@ -3689,6 +3741,10 @@
     },
     "accounting": {
       "colFood": "Productos"
+    },
+    "print": {
+      "docTicket": "Hoja de preparación",
+      "docTicketHint": "Para quien prepara el pedido: productos y notas, sin precios."
     }
   },
   "Bookings": {

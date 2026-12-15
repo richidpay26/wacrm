@@ -10,6 +10,7 @@ import { initializeTransaction, PaystackError } from '@/lib/payments/paystack'
 import { loadPaymentSecret } from '@/lib/payments/confirm'
 import { engineSendText } from '@/lib/flows/meta-send'
 import { orderRef } from './logic'
+import { sendWhatsAppReceipt } from './print-data'
 
 export async function onlinePaymentAvailable(db: SupabaseClient, accountId: string, currency: string): Promise<boolean> {
   const { data } = await db
@@ -143,6 +144,13 @@ export async function onOrderPaymentReceived(
         contactId: p.contact_id,
         text: `🧾 Order ${orderRef(order.order_number as number | null)} is confirmed and has gone to the kitchen. We'll message you when they start it.`,
       }).catch((err) => console.warn('[ordering] paid confirmation not sent:', err instanceof Error ? err.message : err))
+      await sendWhatsAppReceipt(db, {
+        accountId: p.account_id,
+        orderId: order.id as string,
+        userId: systemUser,
+        conversationId: p.conversation_id,
+        contactId: p.contact_id,
+      })
     }
   } catch (err) {
     console.error('[ordering] onOrderPaymentReceived failed:', err)

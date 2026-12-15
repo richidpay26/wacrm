@@ -12,6 +12,7 @@ import { engineSendInteractiveButtons, engineSendText } from '@/lib/flows/meta-s
 import { resolveConversationByPhone } from '@/lib/whatsapp/resolve-conversation'
 import { INTERACTIVE_LIMITS } from '@/lib/whatsapp/meta-api'
 import { loadOrderingVocab } from './vocab'
+import { sendWhatsAppReceipt } from './print-data'
 import {
   clip,
   customerUpdateText,
@@ -171,6 +172,7 @@ export async function applyKitchenAction(
     try {
       if (text) await engineSendText({ ...target, text })
       const url = (s?.review_url as string | undefined)?.trim()
+      if (to === 'completed') await sendWhatsAppReceipt(db, { ...target, orderId: order.id as string })
       if (to === 'completed' && url) await engineSendText({ ...target, text: reviewRequestText(url, vocab) })
     } catch (err) {
       console.warn('[ordering] customer update not sent:', err instanceof Error ? err.message : err)

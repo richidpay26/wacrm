@@ -163,6 +163,11 @@ export interface SettingsInput {
   timezone: string
   opening_hours: OpeningHours | null
   closed_message: string
+  /** Receipt details. Left out when the request does not send them, so an older screen cannot blank them. */
+  business_phone?: string
+  business_address?: string
+  receipt_footer?: string
+  receipt_whatsapp?: boolean
 }
 
 export function parseSettings(body: Record<string, unknown>): Result<SettingsInput> {
@@ -216,9 +221,29 @@ export function parseSettings(body: Record<string, unknown>): Result<SettingsInp
   const closed_message = str(body.closed_message)
   if (closed_message.length > 300) return { ok: false, error: 'The closed message can be 300 characters at most.' }
 
+  const receipt: Pick<SettingsInput, 'business_phone' | 'business_address' | 'receipt_footer' | 'receipt_whatsapp'> = {}
+  if ('business_phone' in body) {
+    const v = str(body.business_phone)
+    if (v.length > 30) return { ok: false, error: 'The phone number can be 30 characters at most.' }
+    if (v && !/^[+\d][\d\s()-]{5,29}$/.test(v)) return { ok: false, error: 'Enter the phone number in digits, e.g. +233 24 000 0000.' }
+    receipt.business_phone = v
+  }
+  if ('business_address' in body) {
+    const v = str(body.business_address)
+    if (v.length > 200) return { ok: false, error: 'The address can be 200 characters at most.' }
+    receipt.business_address = v
+  }
+  if ('receipt_footer' in body) {
+    const v = str(body.receipt_footer)
+    if (v.length > 200) return { ok: false, error: 'The receipt message can be 200 characters at most.' }
+    receipt.receipt_footer = v
+  }
+  if ('receipt_whatsapp' in body) receipt.receipt_whatsapp = body.receipt_whatsapp === true
+
   return {
     ok: true,
     value: {
+      ...receipt,
       is_enabled: body.is_enabled === true,
       business_name,
       welcome_text,
@@ -259,6 +284,10 @@ export const DEFAULT_ORDERING_SETTINGS = {
   timezone: 'UTC',
   opening_hours: null,
   closed_message: '',
+  business_phone: '',
+  business_address: '',
+  receipt_footer: '',
+  receipt_whatsapp: true,
 }
 
 export interface RiderInput {
