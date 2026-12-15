@@ -8,5 +8,10 @@ export const LEGAL = {
   place: "Accra, Ghana",
   email: "info@twstudioz.com",
   law: "Ghana",
-  updated: "14 December 2026",
+  // Shown on /contact. Null renders as a visible "to be supplied" blank
+  // rather than a made-up value.
+  phone: "+233 24 650 8473" as string | null,
+  // GhanaPostGPS digital address.
+  address: "CX-003-0275 (GhanaPostGPS digital address)" as string | null,
+  updated: "15 December 2026",
 } as const;

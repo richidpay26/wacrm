@@ -57,6 +57,13 @@ export default function PrivacyPage() {
           <li>If you create API keys for your own systems, a hashed copy of each key.</li>
         </ul>
 
+        <h3>When you pay for {LEGAL.product}</h3>
+        <ul>
+          <li>Card payments are taken by Paystack. We never see or store your full card number or security code.</li>
+          <li>Paystack gives us the card brand, last four digits and expiry date, which we show in Settings so you know which card is on file, and a renewal code that lets us charge the same card each month. The renewal code is encrypted with AES-256-GCM.</li>
+          <li>The amount, date, reference and status of each subscription payment.</li>
+        </ul>
+
         <h3>About your contacts</h3>
         <ul>
           <li>Name, WhatsApp phone number and any email address, company, tags, custom fields and notes you add.</li>
@@ -102,6 +109,8 @@ export default function PrivacyPage() {
             ["Nakroteck", "Hosting the application server, in a Hetzner data centre in Helsinki, Finland"],
             ["Meta (WhatsApp Business Platform)", "Sending and receiving WhatsApp messages and templates"],
             ["Paystack", "Payment requests and food-order payments, only if you connect your own Paystack account. Paystack receives the amount and your contact's name, phone number or email address. Paystack stores data in Ireland and may share it within the Paystack and Stripe group"],
+            ["Paystack (subscription)", "Taking card payments for your True West CRM subscription and renewing them each month. Paystack receives your email address and card details directly"],
+            ["Resend", "Sending account emails such as sign-up confirmations, password resets and trial reminders. Resend is based in the United States; we send through its Ireland region"],
             ["Your chosen AI provider", "AI drafts and replies, only if you add an API key (for example OpenAI, Anthropic or Groq, in the United States)"],
           ]}
         />
@@ -129,6 +138,8 @@ export default function PrivacyPage() {
             ["Account, workspace and settings", "While your account is open"],
             ["Contacts, conversations, media and deals", "Until you delete them, or your account is closed"],
             ["WhatsApp, Paystack and AI keys", "Until you disconnect or replace them"],
+            ["Saved card details and renewal code", "While your account is open"],
+            ["Subscription payment records", "As long as tax and accounting law requires, even after the account is closed"],
             ["Removed teammates", "Their access to the workspace ends straight away; messages they sent stay in the conversation history"],
           ]}
         />

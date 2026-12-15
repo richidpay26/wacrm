@@ -13,7 +13,7 @@ export function siteUrl(): string {
 }
 
 /** Pages search engines may index. Everything else stays noindex. */
-export const PUBLIC_PAGES = ['/', '/privacy', '/terms', '/data-deletion'] as const
+export const PUBLIC_PAGES = ['/', '/privacy', '/terms', '/refunds', '/data-deletion', '/contact'] as const
 
 /** Google Search Console HTML-tag token, if the operator set one. */
 export function googleVerification(): string | undefined {

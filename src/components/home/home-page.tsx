@@ -182,6 +182,8 @@ export function HomePage({ price }: { price: HomePrice }) {
           <span>&copy; {new Date().getFullYear()} True West CRM</span>
           <Link href="/privacy" className="hover:text-foreground">Privacy</Link>
           <Link href="/terms" className="hover:text-foreground">Terms</Link>
+          <Link href="/refunds" className="hover:text-foreground">Refunds</Link>
+          <Link href="/contact" className="hover:text-foreground">Contact</Link>
           <Link href="/login" className="hover:text-foreground">Sign in</Link>
           <span className="sm:ml-auto">
             Developed by{" "}

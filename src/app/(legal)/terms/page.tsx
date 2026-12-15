@@ -79,6 +79,23 @@ export default function TermsPage() {
           playground before turning on auto-replies.
         </p>
 
+        <h2>Your subscription</h2>
+        <p>
+          A business that signs itself up gets a 14-day free trial. No card is needed to start it. After the trial,{" "}
+          {P} costs the monthly price shown on our <Link href="/#pricing">pricing section</Link> and in Settings, Billing,
+          before you pay. You pay exactly the price shown; there are no setup fees.
+        </p>
+        <ul>
+          <li>You pay by card through Paystack, one month at a time, in advance.</li>
+          <li>Your card is charged again when each paid month ends, unless you turn renewal off in Settings, Billing. If a renewal fails we try again once a day, up to three times.</li>
+          <li>If a month ends unpaid, your workspace keeps working for 3 more days. After that the WhatsApp ordering and booking bots stop answering until you pay. Your data is kept, and you can still sign in and pay.</li>
+          <li>If we change the price, we will email account owners at least 14 days before it applies to a renewal.</li>
+        </ul>
+        <p>
+          Cancelling and refunds are covered in our <Link href="/refunds">refund and cancellation policy</Link>, which is
+          part of these terms.
+        </p>
+
         <h2>Payment requests</h2>
         <p>
           If you connect Paystack, payment requests are created in your own Paystack account and the money goes to you.

@@ -7,7 +7,9 @@ import { cn } from "@/lib/utils";
 const PAGES = [
   { href: "/privacy", label: "Privacy policy" },
   { href: "/terms", label: "Terms of service" },
+  { href: "/refunds", label: "Refunds and cancellation" },
   { href: "/data-deletion", label: "Delete your data" },
+  { href: "/contact", label: "Contact" },
 ];
 
 export function LegalNav() {
