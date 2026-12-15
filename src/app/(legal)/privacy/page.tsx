@@ -52,7 +52,7 @@ export default function PrivacyPage() {
         <ul>
           <li>Your WhatsApp Business Account ID, phone number ID and the access token Meta issues. The token is encrypted with AES-256-GCM before it is stored.</li>
           <li>If you keep using the WhatsApp Business app on the same number, the contacts it shares with us, up to 6 months of past chats (only if you approve sharing them in the app), and the messages you send from the app.</li>
-          <li>If you use payment requests or food ordering, your Paystack secret key, encrypted the same way, and the amount, reference and status of each payment.</li>
+          <li>If you use payment requests or food ordering, your Paystack secret key or Ziina access token, encrypted the same way, and the amount, reference and status of each payment.</li>
           <li>If you set up the AI agent, the API key for the AI provider you choose, encrypted the same way.</li>
           <li>If you create API keys for your own systems, a hashed copy of each key.</li>
         </ul>
@@ -109,6 +109,7 @@ export default function PrivacyPage() {
             ["Nakroteck", "Hosting the application server, in a Hetzner data centre in Helsinki, Finland"],
             ["Meta (WhatsApp Business Platform)", "Sending and receiving WhatsApp messages and templates"],
             ["Paystack", "Payment requests and food-order payments, only if you connect your own Paystack account. Paystack receives the amount and your contact's name, phone number or email address. Paystack stores data in Ireland and may share it within the Paystack and Stripe group"],
+            ["Ziina", "Payment requests and order payments, only if you connect your own Ziina account. Ziina receives the amount, the currency and the description of what is being paid for, and takes the card details directly from your customer"],
             ["Paystack (subscription)", "Taking card payments for your True West CRM subscription and renewing them each month. Paystack receives your email address and card details directly"],
             ["Resend", "Sending account emails such as sign-up confirmations, password resets and trial reminders. Resend is based in the United States; we send through its Ireland region"],
             ["Your chosen AI provider", "AI drafts and replies, only if you add an API key (for example OpenAI, Anthropic or Groq, in the United States)"],
@@ -137,7 +138,7 @@ export default function PrivacyPage() {
           rows={[
             ["Account, workspace and settings", "While your account is open"],
             ["Contacts, conversations, media and deals", "Until you delete them, or your account is closed"],
-            ["WhatsApp, Paystack and AI keys", "Until you disconnect or replace them"],
+            ["WhatsApp, Paystack, Ziina and AI keys", "Until you disconnect or replace them"],
             ["Saved card details and renewal code", "While your account is open"],
             ["Subscription payment records", "As long as tax and accounting law requires, even after the account is closed"],
             ["Removed teammates", "Their access to the workspace ends straight away; messages they sent stay in the conversation history"],

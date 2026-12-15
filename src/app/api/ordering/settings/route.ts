@@ -4,7 +4,7 @@ import { supabaseAdmin } from '@/lib/automations/admin-client'
 import { DEFAULT_ORDERING_SETTINGS, parseSettings } from '@/lib/ordering/validate'
 
 
-/** GET /api/ordering/settings — any member. Also says whether Paystack is set up, and in which currency. */
+/** GET /api/ordering/settings — any member. Also says whether a payment gateway is set up, and in which currency. */
 export async function GET() {
   try {
     const { supabase, accountId } = await getCurrentAccount()
@@ -41,10 +41,10 @@ export async function PUT(request: Request) {
     if (v.online_enabled) {
       const { data: pay } = await db.from('payment_configs').select('currency, is_active').eq('account_id', accountId).maybeSingle()
       if (!pay?.is_active) {
-        return NextResponse.json({ error: 'Online payment needs Paystack. Add it in Settings, Payments first.' }, { status: 400 })
+        return NextResponse.json({ error: 'Online payment needs Paystack or Ziina. Connect one in Settings, Payments first.' }, { status: 400 })
       }
       if (pay.currency !== v.currency) {
-        return NextResponse.json({ error: `Paystack charges in ${pay.currency}, so the menu currency must be ${pay.currency} too.` }, { status: 400 })
+        return NextResponse.json({ error: `Your payment gateway charges in ${pay.currency}, so the menu currency must be ${pay.currency} too.` }, { status: 400 })
       }
     }
     if (v.upsell_item_id) {

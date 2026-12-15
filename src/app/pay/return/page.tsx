@@ -1,11 +1,11 @@
 // ============================================================
-// /pay/return — where Paystack sends the customer after checkout.
+// /pay/return: where Paystack or Ziina sends the customer after checkout.
 //
 // Public (no login): the customer is not a CRM user. The page shows
-// nothing it is told by the URL; it asks Paystack about the reference
-// (confirmPayment → GET /transaction/verify) and shows that result.
+// nothing it is told by the URL; it asks the gateway about the reference
+// (confirmPayment) and shows that result.
 // Confirming here is the primary path, because the account's single
-// Paystack webhook URL may belong to another site.
+// webhook URL may belong to another site.
 // ============================================================
 
 import type { Metadata } from 'next'
@@ -54,13 +54,16 @@ export default async function PayReturnPage({ searchParams }: { searchParams: Se
             Icon: Clock,
             tone: 'text-amber-400',
             title: 'Payment not confirmed yet',
-            body: 'Paystack has not confirmed this payment yet. Mobile Money can take a minute. If you approved it, you will get a WhatsApp receipt as soon as it clears. You can close this page.',
+            body: 'This payment is not confirmed yet. Mobile Money can take a minute. If you approved it, you will get a WhatsApp receipt as soon as it clears. You can close this page.',
           }
         : {
             Icon: XCircle,
             tone: 'text-rose-400',
             title: outcome.state === 'unknown' ? 'Payment not found' : 'Payment not completed',
-            body: 'We could not find a completed payment for this link. Reply in the WhatsApp chat and we will help you.',
+            body:
+              outcome.state === 'failed'
+                ? 'The payment did not go through and no money was taken. Reply in the WhatsApp chat and we will send you a new link.'
+                : 'We could not find a completed payment for this link. Reply in the WhatsApp chat and we will help you.',
           }
 
   return (

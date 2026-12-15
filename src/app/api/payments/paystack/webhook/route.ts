@@ -77,7 +77,7 @@ export async function POST(request: Request) {
 
   after(async () => {
     try {
-      await confirmPayment(reference, secret)
+      await confirmPayment(reference)
     } catch (err) {
       console.error('[payments/webhook] confirm failed:', err)
     }

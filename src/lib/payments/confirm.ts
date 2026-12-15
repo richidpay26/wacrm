@@ -1,11 +1,12 @@
 /**
- * Confirm a payment request against Paystack and run the follow-ups.
+ * Confirm a payment request against its gateway (Paystack or Ziina) and
+ * run the follow-ups.
  *
  * Every path that can mark a request paid comes through here: the
  * customer's return page, the optional Paystack webhook, and the
  * re-check of pending requests when the inbox lists them. None of
- * them trusts what the caller says: we always ask Paystack
- * (GET /transaction/verify) and check the amount and currency match
+ * them trusts what the caller says: we always ask the gateway that made
+ * the link (Paystack GET /transaction/verify, Ziina GET /payment_intent) and check the amount and currency match
  * what we asked for before anything changes.
  *
  * The pending → paid flip is a conditional UPDATE, so when two paths
@@ -19,7 +20,8 @@ import { engineSendText } from '@/lib/automations/meta-send'
 import { resolveImportTagIds } from '@/lib/contacts/resolve-import-tags'
 import { addContactTagAndDispatch } from '@/lib/contacts/tag-events'
 import { dispatchWebhookEvent } from '@/lib/webhooks/deliver'
-import { formatMinor, verifyTransaction } from './paystack'
+import { formatMinor } from './format'
+import { checkCheckout, loadGateway } from './gateway'
 import { onOrderPaymentReceived } from '@/lib/ordering/payment'
 import { onBookingDepositReceived } from '@/lib/bookings/deposit'
 
@@ -34,6 +36,8 @@ export interface PaymentRequestRow {
   deal_id: string | null
   created_by: string | null
   reference: string
+  provider: string
+  provider_ref: string | null
   amount_minor: number
   currency: string
   description: string
@@ -49,11 +53,13 @@ export type ConfirmOutcome =
   | { state: 'pending' | 'failed' | 'cancelled'; request: PaymentRequestRow }
   | { state: 'unknown' }
 
+/** The account's Paystack secret key (for webhook signatures). Null when it uses another gateway. */
 export async function loadPaymentSecret(db: SupabaseClient, accountId: string): Promise<string | null> {
   const { data } = await db
     .from('payment_configs')
     .select('secret_key, is_active')
     .eq('account_id', accountId)
+    .eq('provider', 'paystack')
     .maybeSingle()
   if (!data?.secret_key) return null
   try {
@@ -71,11 +77,8 @@ export async function loadRequestByReference(
   return (data as PaymentRequestRow | null) ?? null
 }
 
-/**
- * Ask Paystack about `reference` and update our row. `secretKey` may be
- * passed when the caller already decrypted it (webhook signature check).
- */
-export async function confirmPayment(reference: string, secretKey?: string): Promise<ConfirmOutcome> {
+/** Ask the gateway about `reference` and update our row. */
+export async function confirmPayment(reference: string): Promise<ConfirmOutcome> {
   const db = supabaseAdmin()
   const request = await loadRequestByReference(db, reference)
   if (!request) return { state: 'unknown' }
@@ -85,22 +88,25 @@ export async function confirmPayment(reference: string, secretKey?: string): Pro
       : { state: request.status, request }
   }
 
-  const key = secretKey ?? (await loadPaymentSecret(db, request.account_id))
-  if (!key) return { state: 'pending', request }
+  const gateway = await loadGateway(db, request.account_id)
+  // A link is only ever checked with the gateway that made it.
+  if (!gateway || gateway.provider !== (request.provider || 'paystack')) return { state: 'pending', request }
 
-  const txn = await verifyTransaction(key, reference)
+  const txn = await checkCheckout(gateway, { reference, providerRef: request.provider_ref })
   const now = new Date().toISOString()
-  if (!txn || txn.status !== 'success') {
+  if (txn.state !== 'paid') {
     await db.from('payment_requests').update({ last_checked_at: now }).eq('id', request.id)
-    return { state: 'pending', request }
+    // A Ziina checkout that failed or was cancelled stays pending here, so the
+    // business can still be paid by a new link; the return page says it failed.
+    return { state: txn.state === 'failed' ? 'failed' : 'pending', request }
   }
 
-  if (txn.amount !== Number(request.amount_minor) || txn.currency !== request.currency) {
+  if (txn.amountMinor !== Number(request.amount_minor) || txn.currency !== request.currency) {
     // Paid, but not what we asked for. Never mark it paid automatically.
     console.error('[payments] amount/currency mismatch', {
       reference,
       expected: [request.amount_minor, request.currency],
-      got: [txn.amount, txn.currency],
+      got: [txn.amountMinor, txn.currency],
     })
     await db.from('payment_requests').update({ last_checked_at: now }).eq('id', request.id)
     return { state: 'pending', request }
@@ -110,9 +116,9 @@ export async function confirmPayment(reference: string, secretKey?: string): Pro
     .from('payment_requests')
     .update({
       status: 'paid',
-      paid_at: txn.paid_at ?? now,
-      paid_channel: txn.channel,
-      provider_txn_id: String(txn.id),
+      paid_at: txn.paidAt ?? now,
+      paid_channel: txn.channel ?? null,
+      provider_txn_id: txn.txnId ?? null,
       last_checked_at: now,
       updated_at: now,
     })

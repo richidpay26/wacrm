@@ -9,7 +9,7 @@ export type HomePrice = { amount: string; trialDays: number } | null;
 
 const INCLUDED = [
   "WhatsApp ordering or booking for your business",
-  "Payment links through Paystack, or pay on delivery",
+  "Payment links through Paystack or Ziina, or pay on delivery",
   "Shared inbox for your whole team",
   "Broadcasts, automations and AI replies",
   "Stock counts, deposits and reminders",
@@ -26,7 +26,7 @@ const FAQ = [
   },
   {
     q: "How do customers pay?",
-    a: "With a Paystack payment link, by card or mobile money, or on delivery. You choose what to offer.",
+    a: "With a payment link through Paystack (card or mobile money) or Ziina (card), or on delivery. You choose what to offer.",
   },
   {
     q: "What happens when the free trial ends?",

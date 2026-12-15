@@ -98,8 +98,8 @@ export default function TermsPage() {
 
         <h2>Payment requests</h2>
         <p>
-          If you connect Paystack, payment requests are created in your own Paystack account and the money goes to you.
-          Paystack&apos;s terms apply to those payments. Refunds, disputes and anything you sell are between you and your
+          If you connect Paystack or Ziina, payment requests are created in your own account with that provider and the
+          money goes to you. The provider&apos;s terms apply to those payments. Refunds, disputes and anything you sell are between you and your
           customer.
         </p>
 
@@ -120,7 +120,7 @@ export default function TermsPage() {
         <h2>Liability</h2>
         <p>
           {P} is provided &quot;as is&quot;. To the extent the law allows, we are not liable for indirect or consequential
-          losses, such as lost sales or lost data, or for losses caused by Meta, Paystack or your AI provider. Our total
+          losses, such as lost sales or lost data, or for losses caused by Meta, Paystack, Ziina or your AI provider. Our total
           liability to you for any claim is limited to the fees you paid us in the 12 months before the claim. Nothing in
           these terms limits liability that cannot be limited by law.
         </p>

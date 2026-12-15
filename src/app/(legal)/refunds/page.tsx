@@ -59,8 +59,8 @@ export default async function RefundsPage() {
         <h2>Payments your customers make to you</h2>
         <p>
           When your customers pay for an order or a booking deposit in WhatsApp, that money goes to your own Paystack
-          account, not to us. Refunds for those payments are between you and your customer, and you issue them from
-          your Paystack dashboard.
+          or Ziina account, not to us. Refunds for those payments are between you and your customer, and you issue them
+          from your Paystack or Ziina dashboard.
         </p>
 
         <h2>Questions</h2>

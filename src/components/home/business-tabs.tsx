@@ -40,7 +40,7 @@ const KINDS: Kind[] = [
     gets: [
       "A product list customers browse without leaving the chat",
       "Stock counts that drop with every order",
-      "Payment links by card or mobile money through Paystack",
+      "Payment links through Paystack or Ziina",
       "Riders and delivery status in one place",
     ],
   },

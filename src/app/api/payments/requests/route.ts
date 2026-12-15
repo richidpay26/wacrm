@@ -4,15 +4,11 @@ import { getCurrentAccount, requireRole, toErrorResponse } from '@/lib/auth/acco
 import { checkRateLimit, rateLimitResponse, RATE_LIMITS } from '@/lib/rate-limit'
 import { supabaseAdmin } from '@/lib/automations/admin-client'
 import { sendMessageToConversation, SendMessageError } from '@/lib/whatsapp/send-message'
-import {
-  formatMinor,
-  initializeTransaction,
-  PaystackError,
-  toMinorUnits,
-} from '@/lib/payments/paystack'
-import { confirmPayment, loadPaymentSecret } from '@/lib/payments/confirm'
+import { formatMinor, toMinorUnits } from '@/lib/payments/format'
+import { confirmPayment } from '@/lib/payments/confirm'
+import { amountProblem, createCheckout, GatewayError, loadGateway, PROVIDER_NAMES } from '@/lib/payments/gateway'
 
-/** Re-ask Paystack about a pending request at most this often when listing. */
+/** Re-ask the gateway about a pending request at most this often when listing. */
 const RECHECK_AFTER_MS = 60_000
 const RECHECK_MAX_PER_LIST = 5
 
@@ -32,7 +28,7 @@ function payerEmail(contact: { email: string | null; phone: string | null; id: s
 /**
  * GET /api/payments/requests?conversation_id=… — any member.
  * Lists the conversation's payment requests, newest first, and quietly
- * re-checks a few pending ones with Paystack (covers a customer who paid
+ * re-checks a few pending ones with the gateway (covers a customer who paid
  * but closed the page before being sent back).
  */
 export async function GET(request: Request) {
@@ -69,7 +65,7 @@ export async function GET(request: Request) {
 /**
  * POST /api/payments/requests — agent+.
  * Body: { conversation_id, amount: "120.50", description, deal_id? }
- * Creates the Paystack checkout, records it, and sends the link in the chat.
+ * Creates the checkout with the account's gateway (Paystack or Ziina), records it, and sends the link in the chat.
  */
 export async function POST(request: Request) {
   try {
@@ -87,16 +83,13 @@ export async function POST(request: Request) {
     if (!description) return NextResponse.json({ error: 'Say what the payment is for.' }, { status: 400 })
 
     const db = supabaseAdmin()
-    const { data: config } = await db
-      .from('payment_configs')
-      .select('currency, is_active')
-      .eq('account_id', accountId)
-      .maybeSingle()
-    if (!config || !config.is_active) {
-      return NextResponse.json({ error: 'Payments are not set up. An admin can add Paystack in Settings → Payments.' }, { status: 400 })
+    const gateway = await loadGateway(db, accountId)
+    if (!gateway || !gateway.isActive) {
+      return NextResponse.json({ error: 'Payments are not set up. An admin can connect Paystack or Ziina in Settings, Payments.' }, { status: 400 })
     }
-    const secret = await loadPaymentSecret(db, accountId)
-    if (!secret) return NextResponse.json({ error: 'The saved Paystack key could not be read. Save it again in Settings → Payments.' }, { status: 500 })
+    const config = { currency: gateway.currency }
+    const tooSmall = amountProblem(gateway.provider, amountMinor, gateway.currency)
+    if (tooSmall) return NextResponse.json({ error: tooSmall }, { status: 400 })
 
     // Tenancy: the conversation (and deal, if given) must be in the caller's account.
     const { data: conversation } = await supabase
@@ -124,25 +117,21 @@ export async function POST(request: Request) {
 
     const base = siteUrl(request)
     const reference = `wcr_${crypto.randomBytes(9).toString('hex')}`
-    let checkout: { authorization_url: string }
+    let checkout: { url: string; providerRef: string | null }
     try {
-      checkout = await initializeTransaction(secret, {
-        email: payerEmail(contact, new URL(base).hostname),
+      checkout = await createCheckout(gateway, {
+        reference,
         amountMinor,
         currency: config.currency,
-        reference,
-        callbackUrl: `${base}/pay/return`,
-        metadata: {
-          source: 'wacrm',
-          custom_fields: [
-            { display_name: 'For', variable_name: 'description', value: description },
-            { display_name: 'Customer', variable_name: 'customer', value: contact.name || contact.phone || '' },
-          ],
-        },
+        description,
+        customerName: contact.name || contact.phone || '',
+        email: payerEmail(contact, new URL(base).hostname),
+        siteBase: base,
+        source: 'wacrm',
       })
     } catch (err) {
-      const msg = err instanceof PaystackError ? err.message : 'Could not reach Paystack.'
-      return NextResponse.json({ error: `Paystack: ${msg}` }, { status: 502 })
+      const msg = err instanceof GatewayError ? err.message : `Could not reach ${PROVIDER_NAMES[gateway.provider]}.`
+      return NextResponse.json({ error: `${PROVIDER_NAMES[gateway.provider]}: ${msg}` }, { status: 502 })
     }
 
     const { data: row, error: insertError } = await db
@@ -157,7 +146,9 @@ export async function POST(request: Request) {
         amount_minor: amountMinor,
         currency: config.currency,
         description,
-        authorization_url: checkout.authorization_url,
+        authorization_url: checkout.url,
+        provider: gateway.provider,
+        provider_ref: checkout.providerRef,
       })
       .select('*')
       .single()
@@ -167,7 +158,7 @@ export async function POST(request: Request) {
     }
 
     const amount = formatMinor(amountMinor, config.currency)
-    const text = `💳 Payment request: ${amount} for ${description}.\n\nPay securely with Mobile Money or card here:\n${checkout.authorization_url}\n\nReference: ${reference}`
+    const text = `💳 Payment request: ${amount} for ${description}.\n\n${gateway.provider === 'ziina' ? 'Pay securely by card here' : 'Pay securely with Mobile Money or card here'}:\n${checkout.url}\n\nReference: ${reference}`
     try {
       await sendMessageToConversation(supabase, accountId, {
         conversationId,

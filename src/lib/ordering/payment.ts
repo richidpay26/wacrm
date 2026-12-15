@@ -1,13 +1,13 @@
 /**
- * Paystack for orders. Reuses the account's payment settings and the
+ * Online payment for orders and booking deposits, through the account's
+ * gateway (Paystack or Ziina). Reuses the account's payment settings and the
  * payment_requests table from "request payment in chat", so an order's
  * payment is confirmed by the same paths (return page, webhook, re-check)
- * and nothing is marked paid until Paystack itself says so.
+ * and nothing is marked paid until the gateway itself says so.
  */
 import crypto from 'node:crypto'
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { initializeTransaction, PaystackError } from '@/lib/payments/paystack'
-import { loadPaymentSecret } from '@/lib/payments/confirm'
+import { createCheckout, GatewayError, loadGateway } from '@/lib/payments/gateway'
 import { engineSendText } from '@/lib/flows/meta-send'
 import { orderRef } from './logic'
 import { sendWhatsAppReceipt } from './print-data'
@@ -26,7 +26,7 @@ function siteUrl(): string | null {
   return url && /^https?:\/\//.test(url) ? url : null
 }
 
-/** Creates the checkout and its payment_requests row. Null when payments are off or Paystack refuses. */
+/** Creates the checkout and its payment_requests row. Null when payments are off or the gateway refuses. */
 export async function createOrderPaymentLink(
   db: SupabaseClient,
   a: {
@@ -37,7 +37,7 @@ export async function createOrderPaymentLink(
     amountMinor: number
     currency: string
     description: string
-    /** Paystack metadata source; bookings pass 'wacrm-booking'. */
+    /** Metadata source tag; bookings pass 'wacrm-booking'. */
     source?: string
   },
 ): Promise<{ id: string; url: string } | null> {
@@ -48,8 +48,8 @@ export async function createOrderPaymentLink(
     console.error('[ordering] NEXT_PUBLIC_SITE_URL is not set, so no payment link can be made')
     return null
   }
-  const secret = await loadPaymentSecret(db, a.accountId)
-  if (!secret) return null
+  const gateway = await loadGateway(db, a.accountId)
+  if (!gateway) return null
 
   const { data: contact } = await db
     .from('contacts')
@@ -64,24 +64,20 @@ export async function createOrderPaymentLink(
       : `wa${(contact.phone ?? '').replace(/\D/g, '') || contact.id.slice(0, 8)}@${new URL(base).hostname}`
 
   const reference = `wcr_${crypto.randomBytes(9).toString('hex')}`
-  let checkout: { authorization_url: string }
+  let checkout: { url: string; providerRef: string | null }
   try {
-    checkout = await initializeTransaction(secret, {
-      email,
+    checkout = await createCheckout(gateway, {
+      reference,
       amountMinor: a.amountMinor,
       currency: a.currency,
-      reference,
-      callbackUrl: `${base}/pay/return`,
-      metadata: {
-        source: a.source ?? 'wacrm-order',
-        custom_fields: [
-          { display_name: 'For', variable_name: 'description', value: a.description },
-          { display_name: 'Customer', variable_name: 'customer', value: contact.name || contact.phone || '' },
-        ],
-      },
+      description: a.description,
+      customerName: contact.name || contact.phone || '',
+      email,
+      siteBase: base,
+      source: a.source ?? 'wacrm-order',
     })
   } catch (err) {
-    console.error('[ordering] Paystack checkout failed:', err instanceof PaystackError ? err.message : err)
+    console.error('[ordering] checkout failed:', err instanceof GatewayError ? err.message : err)
     return null
   }
 
@@ -96,7 +92,9 @@ export async function createOrderPaymentLink(
       amount_minor: a.amountMinor,
       currency: a.currency,
       description: a.description,
-      authorization_url: checkout.authorization_url,
+      authorization_url: checkout.url,
+      provider: gateway.provider,
+      provider_ref: checkout.providerRef,
     })
     .select('id')
     .single()
@@ -104,7 +102,7 @@ export async function createOrderPaymentLink(
     console.error('[ordering] payment request insert failed:', error)
     return null
   }
-  return { id: row.id as string, url: checkout.authorization_url }
+  return { id: row.id as string, url: checkout.url }
 }
 
 /**
