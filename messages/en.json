@@ -3338,7 +3338,34 @@
       "markPaid": "Mark as paid",
       "markPaidConfirm": "Has the transfer of {amount} for order {ref} arrived in your account? The order goes to New and the customer gets a receipt.",
       "linkSentToast": "Card link sent for order {ref}.",
-      "markedPaidToast": "Order {ref} is paid and has moved to New."
+      "markedPaidToast": "Order {ref} is paid and has moved to New.",
+      "sound": {
+        "menu": "Sound settings for new orders",
+        "on": "Sound for new orders",
+        "onHint": "Plays on this device only. Leave the board open in a tab.",
+        "tone": "Sound",
+        "tones": {
+          "bell": "Bell",
+          "ring": "Phone ring",
+          "alarm": "Alarm",
+          "chime": "Soft chime"
+        },
+        "play": "Play",
+        "preview": "Play {name}",
+        "volume": "Volume",
+        "volumes": {
+          "normal": "Normal",
+          "loud": "Loud",
+          "max": "Maximum"
+        },
+        "volumeHint": "Also turn up this device's own volume.",
+        "repeat": "Keep ringing until accepted",
+        "repeatHint": "Rings every {seconds} seconds while an order waits in New.",
+        "ringing": "Ringing for {refs} until it is accepted.",
+        "stop": "Stop ringing",
+        "blockedTitle": "Sound is waiting for a tap.",
+        "blockedBody": "Your browser keeps pages silent until they are tapped. Tap here to turn order sound on."
+      }
     },
     "menu": {
       "back": "Orders",

@@ -3338,7 +3338,34 @@
       "markPaid": "Marcar como pagado",
       "markPaidConfirm": "¿Ha llegado a tu cuenta la transferencia de {amount} del pedido {ref}? El pedido pasa a Nuevos y el cliente recibe un recibo.",
       "linkSentToast": "Enlace de tarjeta enviado para el pedido {ref}.",
-      "markedPaidToast": "El pedido {ref} está pagado y pasó a Nuevos."
+      "markedPaidToast": "El pedido {ref} está pagado y pasó a Nuevos.",
+      "sound": {
+        "menu": "Sonido para pedidos nuevos",
+        "on": "Sonido para pedidos nuevos",
+        "onHint": "Suena solo en este dispositivo. Deja el tablero abierto en una pestaña.",
+        "tone": "Sonido",
+        "tones": {
+          "bell": "Campana",
+          "ring": "Timbre de teléfono",
+          "alarm": "Alarma",
+          "chime": "Campanilla suave"
+        },
+        "play": "Escuchar",
+        "preview": "Escuchar {name}",
+        "volume": "Volumen",
+        "volumes": {
+          "normal": "Normal",
+          "loud": "Alto",
+          "max": "Máximo"
+        },
+        "volumeHint": "Sube también el volumen del propio dispositivo.",
+        "repeat": "Sonar hasta que se acepte",
+        "repeatHint": "Suena cada {seconds} segundos mientras haya un pedido en Nuevos.",
+        "ringing": "Sonando por {refs} hasta que se acepte.",
+        "stop": "Dejar de sonar",
+        "blockedTitle": "El sonido espera un toque.",
+        "blockedBody": "El navegador mantiene las páginas en silencio hasta que las tocas. Toca aquí para activar el sonido de pedidos."
+      }
     },
     "menu": {
       "back": "Pedidos",

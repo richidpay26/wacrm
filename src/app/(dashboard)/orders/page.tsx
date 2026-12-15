@@ -25,7 +25,7 @@ import {
 import { createClient } from "@/lib/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { useCan } from "@/hooks/use-can";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { formatMinor } from "@/lib/payments/format";
 import { cn } from "@/lib/utils";
 import type { KitchenAction, OrderStatus } from "@/lib/ordering/logic";
@@ -33,6 +33,21 @@ import { useOrdersT } from "@/hooks/use-orders-t";
 import { readAutoPrint, readPaper, saveAutoPrint, useBluetoothPrinter } from "@/hooks/use-bluetooth-printer";
 import { connectPrinter, connectedPrinterName } from "@/lib/ordering/bluetooth-printer";
 import { autoPrintTicket } from "@/lib/ordering/print-client";
+import {
+  ALERT_TONES,
+  ALERT_VOLUMES,
+  RING_EVERY_S,
+  audioReady,
+  keepScreenOn,
+  onAudioChange,
+  playAlert,
+  readAlertSettings,
+  saveAlertSettings,
+  unlockAudio,
+  type AlertSettings,
+} from "@/lib/ordering/alert-sound";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Switch } from "@/components/ui/switch";
 
 /** Waiting on the team: a card order with no link yet, or a bank transfer to check. */
 function needsPaymentStep(o: Pick<BoardOrder, "status" | "payment_method" | "payment_request_id">): boolean {
@@ -73,7 +88,6 @@ interface RiderOption {
   on_duty: boolean;
 }
 
-const SOUND_KEY = "orders-board-sound";
 
 function displayPhone(p: string): string {
   return /^[1-9]\d{9,14}$/.test(p) ? `+${p}` : p;
@@ -84,25 +98,6 @@ function minutesSince(iso: string | null, now: number): number {
   return Math.max(0, Math.floor((now - new Date(iso).getTime()) / 60_000));
 }
 
-function beep() {
-  try {
-    const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-    const ctx = new Ctx();
-    [0, 0.22].forEach((offset) => {
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.frequency.value = 880;
-      gain.gain.setValueAtTime(0.0001, ctx.currentTime + offset);
-      gain.gain.exponentialRampToValueAtTime(0.25, ctx.currentTime + offset + 0.02);
-      gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + offset + 0.18);
-      osc.connect(gain).connect(ctx.destination);
-      osc.start(ctx.currentTime + offset);
-      osc.stop(ctx.currentTime + offset + 0.2);
-    });
-  } catch {
-    // No audio available: the toast still shows.
-  }
-}
 
 export default function OrdersBoardPage() {
   const t = useOrdersT("board");
@@ -114,14 +109,38 @@ export default function OrdersBoardPage() {
   const [busy, setBusy] = useState<string | null>(null);
   const [riders, setRiders] = useState<RiderOption[]>([]);
   const [now, setNow] = useState(() => Date.now());
-  const [sound, setSound] = useState(false);
+  const [alert, setAlert] = useState<AlertSettings>({ on: false, tone: "bell", volume: "loud", repeat: true });
+  const alertRef = useRef(alert);
+  const [audioOk, setAudioOk] = useState(true);
+  /** New orders someone chose to stop ringing for. A newer order rings again. */
+  const [silenced, setSilenced] = useState<Set<string>>(() => new Set());
   const seen = useRef<Set<string> | null>(null);
   const seenWaiting = useRef<Set<string> | null>(null);
 
   useEffect(() => {
-     
-    setSound(window.localStorage.getItem(SOUND_KEY) === "on");
+    const saved = readAlertSettings();
+    setAlert(saved);
+    alertRef.current = saved;
+    const sync = () => setAudioOk(audioReady());
+    const off = onAudioChange(sync);
+    // Browsers keep a page silent until it is tapped: any tap on the board unlocks it.
+    const tap = () => void unlockAudio().then(sync);
+    document.addEventListener("pointerdown", tap);
+    document.addEventListener("keydown", tap);
+    void unlockAudio().then(sync);
+    return () => {
+      off();
+      document.removeEventListener("pointerdown", tap);
+      document.removeEventListener("keydown", tap);
+    };
   }, []);
+
+  function changeAlert(next: AlertSettings) {
+    setAlert(next);
+    alertRef.current = next;
+    saveAlertSettings(next);
+    void unlockAudio().then(() => setAudioOk(audioReady()));
+  }
 
   const load = useCallback(async () => {
     try {
@@ -133,7 +152,9 @@ export default function OrdersBoardPage() {
         const fresh = placedIds.filter((id) => !seen.current!.has(id));
         if (fresh.length) {
           toast.success(t("newOrderToast", { count: fresh.length }));
-          if (window.localStorage.getItem(SOUND_KEY) === "on") beep();
+          // With "keep ringing" on, the ringing effect below takes over.
+          const a = alertRef.current;
+          if (a.on && !a.repeat) playAlert(a.tone, a.volume);
           if (readAutoPrint() && connectedPrinterName()) {
             const paper = readPaper();
             for (const id of fresh) {
@@ -150,7 +171,8 @@ export default function OrdersBoardPage() {
         const fresh = needIds.filter((id) => !seenWaiting.current!.has(id));
         if (fresh.length) {
           toast.info(t("payStepToast", { count: fresh.length }));
-          if (window.localStorage.getItem(SOUND_KEY) === "on") beep();
+          const a = alertRef.current;
+          if (a.on) playAlert(a.tone, a.volume);
         }
       }
       seenWaiting.current = new Set([...(seenWaiting.current ?? []), ...needIds]);
@@ -251,12 +273,6 @@ export default function OrdersBoardPage() {
     }
   }
 
-  function toggleSound() {
-    const next = !sound;
-    setSound(next);
-    window.localStorage.setItem(SOUND_KEY, next ? "on" : "off");
-    if (next) beep();
-  }
 
   const groups = useMemo(() => {
     const list = orders ?? [];
@@ -271,6 +287,30 @@ export default function OrdersBoardPage() {
     };
   }, [orders]);
 
+  const ringFor = alert.on && alert.repeat ? groups.placed.filter((o) => !silenced.has(o.id)) : [];
+  const ringKey = ringFor.map((o) => o.id).join(",");
+  useEffect(() => {
+    if (!ringKey || !audioOk) return;
+    const { tone, volume } = alertRef.current;
+    playAlert(tone, volume);
+    const timer = window.setInterval(() => playAlert(alertRef.current.tone, alertRef.current.volume), RING_EVERY_S * 1000);
+    return () => window.clearInterval(timer);
+  }, [ringKey, audioOk, alert.tone, alert.volume]);
+
+  // Keep a kitchen tablet awake while it is listening for orders.
+  useEffect(() => {
+    if (!alert.on) return;
+    void keepScreenOn(true);
+    const again = () => {
+      if (document.visibilityState === "visible") void keepScreenOn(true);
+    };
+    document.addEventListener("visibilitychange", again);
+    return () => {
+      document.removeEventListener("visibilitychange", again);
+      void keepScreenOn(false);
+    };
+  }, [alert.on]);
+
   return (
     <div className="space-y-6 p-6">
       <header className="flex flex-wrap items-end justify-between gap-3">
@@ -280,12 +320,37 @@ export default function OrdersBoardPage() {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <PrinterControl t={t} />
-          <Button variant="outline" onClick={toggleSound} aria-pressed={sound}>
-            {sound ? <Bell className="h-4 w-4" /> : <BellOff className="h-4 w-4" />}
-            {sound ? t("soundOn") : t("soundOff")}
-          </Button>
+          <SoundControl t={t} alert={alert} onChange={changeAlert} />
         </div>
       </header>
+
+      {alert.on && !audioOk && (
+        <button
+          type="button"
+          onClick={() => void unlockAudio().then(() => setAudioOk(audioReady()))}
+          className="flex w-full items-center gap-2 rounded-lg border border-status-warning/40 bg-status-warning/10 px-4 py-3 text-left text-sm text-foreground"
+        >
+          <BellOff className="h-4 w-4 shrink-0 text-status-warning" />
+          <span>
+            <span className="font-medium">{t("sound.blockedTitle")}</span> {t("sound.blockedBody")}
+          </span>
+        </button>
+      )}
+
+      {ringFor.length > 0 && audioOk && (
+        <div
+          role="status"
+          className="flex flex-wrap items-center gap-3 rounded-lg border border-primary/40 bg-primary/10 px-4 py-3 text-sm text-foreground"
+        >
+          <Bell className="h-4 w-4 shrink-0 animate-pulse text-primary motion-reduce:animate-none" />
+          <span className="flex-1">
+            {t("sound.ringing", { refs: ringFor.map((o) => `#${o.order_number}`).join(", ") })}
+          </span>
+          <Button size="sm" variant="outline" onClick={() => setSilenced(new Set(groups.placed.map((o) => o.id)))}>
+            {t("sound.stop")}
+          </Button>
+        </div>
+      )}
 
       {enabled === false && (
         <div className="rounded-lg border border-status-warning/40 bg-status-warning/10 px-4 py-3 text-sm text-foreground">
@@ -499,6 +564,100 @@ function Column({
         {count === 0 ? <p className="px-1 py-6 text-center text-sm text-muted-foreground">{empty}</p> : children}
       </div>
     </section>
+  );
+}
+
+/** Sound for new orders on this device: on or off, which sound, how loud, and whether it keeps ringing. */
+function SoundControl({ t, alert, onChange }: { t: T; alert: AlertSettings; onChange: (a: AlertSettings) => void }) {
+  const set = (patch: Partial<AlertSettings>) => onChange({ ...alert, ...patch });
+  const test = async (tone = alert.tone, volume = alert.volume) => {
+    await unlockAudio();
+    playAlert(tone, volume);
+  };
+  return (
+    <Popover>
+      <PopoverTrigger className={cn(buttonVariants({ variant: "outline" }))} aria-label={t("sound.menu")}>
+        {alert.on ? <Bell className="h-4 w-4" /> : <BellOff className="h-4 w-4" />}
+        {alert.on ? t("soundOn") : t("soundOff")}
+      </PopoverTrigger>
+      <PopoverContent align="end" className="w-80 gap-4 p-4">
+        <label className="flex items-start justify-between gap-3">
+          <span>
+            <span className="block text-sm font-medium text-foreground">{t("sound.on")}</span>
+            <span className="block text-xs text-muted-foreground">{t("sound.onHint")}</span>
+          </span>
+          <Switch checked={alert.on} onCheckedChange={(on) => set({ on })} />
+        </label>
+
+        <fieldset className="space-y-1.5" disabled={!alert.on}>
+          <legend className="mb-1.5 text-xs font-medium text-muted-foreground">{t("sound.tone")}</legend>
+          {ALERT_TONES.map((tone) => (
+            <div
+              key={tone}
+              className={cn(
+                "flex items-center gap-2 rounded-md border px-2.5 py-1.5",
+                alert.tone === tone ? "border-primary bg-primary/5" : "border-border",
+                !alert.on && "opacity-50",
+              )}
+            >
+              <label className="flex flex-1 cursor-pointer items-center gap-2 text-sm">
+                <input
+                  type="radio"
+                  name="alert-tone"
+                  className="accent-primary"
+                  checked={alert.tone === tone}
+                  onChange={() => {
+                    set({ tone });
+                    void test(tone);
+                  }}
+                />
+                {t(`sound.tones.${tone}`)}
+              </label>
+              <button
+                type="button"
+                onClick={() => void test(tone)}
+                className="rounded px-1.5 py-0.5 text-xs text-primary hover:bg-muted"
+                aria-label={t("sound.preview", { name: t(`sound.tones.${tone}`) })}
+              >
+                {t("sound.play")}
+              </button>
+            </div>
+          ))}
+        </fieldset>
+
+        <fieldset disabled={!alert.on} className={cn(!alert.on && "opacity-50")}>
+          <legend className="mb-1.5 text-xs font-medium text-muted-foreground">{t("sound.volume")}</legend>
+          <div className="grid grid-cols-3 gap-1 rounded-lg border border-border p-1">
+            {ALERT_VOLUMES.map((v) => (
+              <button
+                key={v}
+                type="button"
+                aria-pressed={alert.volume === v}
+                onClick={() => {
+                  set({ volume: v });
+                  void test(alert.tone, v);
+                }}
+                className={cn(
+                  "rounded-md px-2 py-1 text-sm",
+                  alert.volume === v ? "bg-primary text-primary-foreground" : "text-foreground hover:bg-muted",
+                )}
+              >
+                {t(`sound.volumes.${v}`)}
+              </button>
+            ))}
+          </div>
+          <p className="mt-1.5 text-xs text-muted-foreground">{t("sound.volumeHint")}</p>
+        </fieldset>
+
+        <label className={cn("flex items-start justify-between gap-3", !alert.on && "opacity-50")}>
+          <span>
+            <span className="block text-sm font-medium text-foreground">{t("sound.repeat")}</span>
+            <span className="block text-xs text-muted-foreground">{t("sound.repeatHint", { seconds: RING_EVERY_S })}</span>
+          </span>
+          <Switch checked={alert.repeat} disabled={!alert.on} onCheckedChange={(repeat) => set({ repeat })} />
+        </label>
+      </PopoverContent>
+    </Popover>
   );
 }
 

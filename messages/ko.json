@@ -3338,7 +3338,34 @@
       "markPaid": "결제 완료로 표시",
       "markPaidConfirm": "주문 {ref}의 이체 {amount}이(가) 계좌에 들어왔나요? 주문이 신규로 이동하고 고객에게 영수증이 전송됩니다.",
       "linkSentToast": "주문 {ref}의 카드 링크를 보냈습니다.",
-      "markedPaidToast": "주문 {ref}이(가) 결제되어 신규로 이동했습니다."
+      "markedPaidToast": "주문 {ref}이(가) 결제되어 신규로 이동했습니다.",
+      "sound": {
+        "menu": "새 주문 소리 설정",
+        "on": "새 주문 소리",
+        "onHint": "이 기기에서만 울립니다. 보드를 탭에 열어 두세요.",
+        "tone": "소리",
+        "tones": {
+          "bell": "벨",
+          "ring": "전화벨",
+          "alarm": "알람",
+          "chime": "부드러운 차임"
+        },
+        "play": "재생",
+        "preview": "{name} 재생",
+        "volume": "음량",
+        "volumes": {
+          "normal": "보통",
+          "loud": "크게",
+          "max": "최대"
+        },
+        "volumeHint": "기기 자체 음량도 올려 주세요.",
+        "repeat": "수락할 때까지 계속 울리기",
+        "repeatHint": "신규에 주문이 있는 동안 {seconds}초마다 울립니다.",
+        "ringing": "{refs} 주문이 수락될 때까지 울립니다.",
+        "stop": "울림 멈추기",
+        "blockedTitle": "소리를 켜려면 탭하세요.",
+        "blockedBody": "브라우저는 페이지를 탭하기 전까지 소리를 막습니다. 여기를 탭하면 주문 소리가 켜집니다."
+      }
     },
     "menu": {
       "back": "주문",
