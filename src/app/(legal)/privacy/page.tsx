@@ -4,6 +4,7 @@ import { LEGAL } from "@/lib/legal";
 import { LegalHeader, LegalTable, PROSE } from "../legal-ui";
 
 export const metadata: Metadata = {
+  alternates: { canonical: "/privacy" },
   title: "Privacy policy",
   description: `What ${LEGAL.product} collects, why, who it is shared with, how long it is kept and how to delete it.`,
 };

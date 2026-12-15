@@ -4,6 +4,7 @@ import { LEGAL } from "@/lib/legal";
 import { LegalHeader, PROSE } from "../legal-ui";
 
 export const metadata: Metadata = {
+  alternates: { canonical: "/terms" },
   title: "Terms of service",
   description: `The agreement between you and ${LEGAL.operator} for using ${LEGAL.product}.`,
 };

@@ -4,6 +4,7 @@ import { getLocale, getMessages, getTranslations } from 'next-intl/server';
 import { Hanken_Grotesk } from "next/font/google";
 import Script from "next/script";
 import "./globals.css";
+import { SITE_NAME, googleVerification, siteUrl } from "@/lib/seo/site";
 import { ThemeProvider } from "@/hooks/use-theme";
 import { ThemedToaster } from "@/components/themed-toaster";
 import {
@@ -25,6 +26,9 @@ export async function generateMetadata(): Promise<Metadata> {
   return {
     ...metadata,
     description: t("description"),
+    metadataBase: new URL(siteUrl()),
+    applicationName: SITE_NAME,
+    verification: { google: googleVerification() },
   };
 }
 
@@ -37,9 +41,7 @@ const metadata: Metadata = {
     index: false,
     follow: false,
   },
-  icons: {
-    icon: [{ url: "/icon" }],
-  },
+  // Favicon and Apple touch icon come from src/app/icon.tsx and apple-icon.tsx.
   formatDetection: {
     email: false,
     address: false,

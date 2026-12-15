@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { LEGAL } from "@/lib/legal";
@@ -5,6 +6,11 @@ import { LEGAL } from "@/lib/legal";
 // Public legal pages (privacy, terms, data deletion). They must be reachable
 // signed out: Meta and payment providers link to them from app review.
 // The documents are English only.
+// Indexable: the root layout says noindex for the app, these are public.
+export const metadata: Metadata = {
+  robots: { index: true, follow: true },
+};
+
 export default function LegalLayout({ children }: { children: ReactNode }) {
   return (
     <div className="min-h-screen bg-background text-foreground">

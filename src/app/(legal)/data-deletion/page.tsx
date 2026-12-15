@@ -4,6 +4,7 @@ import { LEGAL } from "@/lib/legal";
 import { LegalHeader, PROSE } from "../legal-ui";
 
 export const metadata: Metadata = {
+  alternates: { canonical: "/data-deletion" },
   title: "Delete your data",
   description: `How to remove ${LEGAL.product}'s access to WhatsApp and have your information deleted.`,
 };
