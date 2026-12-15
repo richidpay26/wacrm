@@ -16,6 +16,7 @@
 // for API broadcasts exactly as it does for dashboard ones.
 // ============================================================
 
+import { accountBotsAllowed } from '@/lib/platform/subscription';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 import { sendTemplateMessage } from '@/lib/whatsapp/meta-api';
@@ -93,6 +94,10 @@ export async function createBroadcast(
   params: CreateBroadcastParams
 ): Promise<CreatedBroadcastPlan> {
   const { name, templateName, recipients } = params;
+
+  if (!(await accountBotsAllowed(db, accountId))) {
+    throw new BroadcastError('subscription_ended', 'Your free trial or subscription has ended. Subscribe under Settings, Billing to send broadcasts again.', 402);
+  }
 
   if (!templateName) {
     throw new BroadcastError('bad_request', "'template_name' is required", 400);

@@ -63,6 +63,8 @@ export interface InitializeArgs {
   reference: string
   callbackUrl: string
   metadata?: Record<string, unknown>
+  /** Limit the payment page to these channels, e.g. ['card'] when the card must be reusable. */
+  channels?: string[]
 }
 
 export async function initializeTransaction(
@@ -78,6 +80,7 @@ export async function initializeTransaction(
       reference: a.reference,
       callback_url: a.callbackUrl,
       metadata: a.metadata,
+      ...(a.channels ? { channels: a.channels } : {}),
     }),
   })
 }
@@ -90,6 +93,18 @@ export interface VerifiedTransaction {
   currency: string
   channel: string | null
   paid_at: string | null
+  gateway_response?: string | null
+  /** Present on card payments; reusable cards can be charged again with charge_authorization. */
+  authorization?: {
+    authorization_code?: string
+    reusable?: boolean
+    last4?: string
+    brand?: string
+    exp_month?: string
+    exp_year?: string
+    channel?: string
+  } | null
+  customer?: { email?: string } | null
 }
 
 export async function verifyTransaction(
@@ -118,3 +133,30 @@ export function verifyWebhookSignature(rawBody: string, header: string | null, s
 }
 
 export { formatMinor, toMinorUnits } from './format'
+
+export interface ChargeAuthorizationArgs {
+  authorizationCode: string
+  email: string
+  amountMinor: number
+  currency: string
+  reference: string
+  metadata?: Record<string, unknown>
+}
+
+/**
+ * Charge a saved card again (recurring billing). Paystack answers with
+ * the transaction; status 'success' still gets verified before use.
+ */
+export async function chargeAuthorization(secretKey: string, a: ChargeAuthorizationArgs): Promise<VerifiedTransaction> {
+  return call<VerifiedTransaction>(secretKey, '/transaction/charge_authorization', {
+    method: 'POST',
+    body: JSON.stringify({
+      authorization_code: a.authorizationCode,
+      email: a.email,
+      amount: a.amountMinor,
+      currency: a.currency,
+      reference: a.reference,
+      metadata: a.metadata,
+    }),
+  })
+}

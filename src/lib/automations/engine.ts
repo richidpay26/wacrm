@@ -1,3 +1,4 @@
+import { accountBotsAllowed } from '@/lib/platform/subscription'
 import type {
   Automation,
   AutomationLogStepResult,
@@ -73,6 +74,8 @@ export interface DispatchInput {
 export async function runAutomationsForTrigger(input: DispatchInput): Promise<void> {
   try {
     const db = supabaseAdmin()
+    // Trial or subscription over (after grace): automations stay paused.
+    if (!(await accountBotsAllowed(db, input.accountId))) return
 
     // Tenant isolation. `contactId` can be caller-supplied (the manual
     // POST /api/automations/engine entrypoint reads it straight from the

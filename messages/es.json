@@ -2436,7 +2436,45 @@
         "pendingBody": "Paystack aún no lo ha confirmado. Si el dinero salió de tu cuenta, vuelve a comprobarlo en unos minutos.",
         "failedTitle": "No pudimos confirmar este pago",
         "failedBody": "No se marcó nada como pagado. Inténtalo de nuevo desde Facturación o contáctanos.",
-        "back": "Volver a facturación"
+        "back": "Volver a facturación",
+        "subPaidBody": "Gracias. Tu plan está pagado hasta el {date}.",
+        "subPaidBodyShort": "Gracias. Tu plan está pagado."
+      },
+      "descriptionSubscription": "Tu plan, tarjeta y pagos.",
+      "subscription": {
+        "planName": "True West CRM",
+        "price": "{price} al mes",
+        "state": {
+          "trialing": "Prueba gratis",
+          "active": "Activo",
+          "grace": "Pago pendiente",
+          "lapsed": "En pausa",
+          "managed": "Gestionado"
+        },
+        "trialing": "{days, plural, =0 {Tu prueba gratis termina hoy ({date}).} =1 {Tu prueba gratis termina en 1 día, el {date}.} other {Tu prueba gratis termina en # días, el {date}.}}",
+        "activeRenews": "Pagado hasta el {date}. Ese día se cobra de nuevo tu tarjeta.",
+        "activeEnds": "Pagado hasta el {date}. La renovación está desactivada, así que tu plan termina ese día.",
+        "grace": "Tu plan ha terminado. Los bots de WhatsApp se detienen el {date} si no pagas.",
+        "lapsed": "Tu plan ha terminado, así que los bots de WhatsApp, automatizaciones, difusiones y recordatorios están en pausa. Tu bandeja y tus datos se conservan. Paga para volver a activarlos.",
+        "card": "{brand} terminada en {last4}, vence {exp}",
+        "cardGeneric": "Tarjeta",
+        "noCard": "Aún no hay tarjeta guardada",
+        "subscribe": "Pagar {price} con tarjeta",
+        "stopRenew": "Detener renovación",
+        "startRenew": "Reactivar renovación",
+        "trialNote": "Pagar ahora no acorta tu prueba: tu primer mes pagado empieza el {date}. Tu tarjeta se guarda para los meses siguientes y puedes detener la renovación cuando quieras.",
+        "payNote": "Tu tarjeta se guarda para que los meses siguientes se renueven solos. Puedes detener la renovación cuando quieras.",
+        "payError": "No se pudo iniciar el pago. Inténtalo de nuevo.",
+        "saveError": "No se pudo cambiar la renovación. Inténtalo de nuevo.",
+        "renewOn": "La renovación está activada de nuevo.",
+        "renewOff": "Renovación detenida. Tu plan sigue activo hasta el {date}.",
+        "history": "Pagos",
+        "period": "Del {from} al {to}",
+        "payment": {
+          "paid": "Pagado",
+          "failed": "Fallido",
+          "pending": "En espera"
+        }
       }
     }
   },
@@ -3929,6 +3967,19 @@
         "title": "Cobra en línea (opcional)",
         "body": "Conecta Paystack para que los clientes paguen con tarjeta o dinero móvil."
       }
-    }
+    },
+    "trial": "Gratis durante {days} días, después {price} al mes. No necesitas tarjeta para empezar."
+  },
+  "SubscriptionAlert": {
+    "trialTitle": "{days, plural, =0 {Tu prueba gratis termina hoy} =1 {Tu prueba gratis termina en 1 día} other {Tu prueba gratis termina en # días}}",
+    "endingTitle": "{days, plural, =0 {Tu plan termina hoy} =1 {Tu plan termina en 1 día} other {Tu plan termina en # días}}",
+    "trialBody": "Paga con tarjeta para que tus bots de WhatsApp, automatizaciones y difusiones sigan funcionando.",
+    "graceTitleTrial": "Tu prueba gratis ha terminado",
+    "graceTitlePaid": "Tu plan ha terminado",
+    "graceBody": "Los bots de WhatsApp se detienen el {date} si no pagas.",
+    "pausedTitle": "Los bots de WhatsApp están en pausa",
+    "pausedBody": "Tu plan ha terminado, así que los bots, automatizaciones, difusiones y recordatorios están en pausa. Tu bandeja y tus datos se conservan.",
+    "askAdmin": "Pide a un propietario o administrador que pague en Ajustes, Facturación.",
+    "subscribe": "Ir a facturación"
   }
 }

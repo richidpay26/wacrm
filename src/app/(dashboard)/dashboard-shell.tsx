@@ -9,6 +9,7 @@ import { Header } from "@/components/layout/header";
 import { AccountAccessAlert } from "@/components/layout/account-access-alert";
 import { WhatsAppTokenAlert } from "@/components/layout/whatsapp-token-alert";
 import { SetupRedirect } from "@/components/layout/setup-redirect";
+import { SubscriptionAlert } from "@/components/layout/subscription-alert";
 import { PresenceHeartbeat } from "@/components/presence/presence-heartbeat";
 import { BrowserNotificationsListener } from "@/components/notifications/browser-notifications-listener";
 
@@ -65,6 +66,8 @@ function DashboardShellInner({ children }: { children: React.ReactNode }) {
           <AccountAccessAlert />
           {/* WhatsApp token from one-click connect expiring or expired. */}
           <WhatsAppTokenAlert />
+          {/* Trial ending, grace days, or bots paused for non-payment. */}
+          <SubscriptionAlert />
           {children}
         </main>
       </div>

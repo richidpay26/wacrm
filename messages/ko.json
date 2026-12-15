@@ -2436,7 +2436,45 @@
         "pendingBody": "Paystack에서 아직 확인하지 않았습니다. 계좌에서 돈이 빠져나갔다면 몇 분 뒤 다시 확인하세요.",
         "failedTitle": "이 결제를 확인하지 못했습니다",
         "failedBody": "결제 완료로 표시된 것은 없습니다. 청구 화면에서 다시 시도하거나 문의하세요.",
-        "back": "청구로 돌아가기"
+        "back": "청구로 돌아가기",
+        "subPaidBody": "감사합니다. {date}까지 결제되었습니다.",
+        "subPaidBodyShort": "감사합니다. 요금제가 결제되었습니다."
+      },
+      "descriptionSubscription": "요금제, 카드, 결제 내역입니다.",
+      "subscription": {
+        "planName": "True West CRM",
+        "price": "월 {price}",
+        "state": {
+          "trialing": "무료 체험",
+          "active": "사용 중",
+          "grace": "결제 필요",
+          "lapsed": "일시 중지",
+          "managed": "관리형"
+        },
+        "trialing": "{days, plural, =0 {무료 체험이 오늘({date}) 끝납니다.} other {무료 체험이 #일 후 {date}에 끝납니다.}}",
+        "activeRenews": "{date}까지 결제되었습니다. 그날 카드로 다시 결제됩니다.",
+        "activeEnds": "{date}까지 결제되었습니다. 자동 갱신이 꺼져 있어 그날 요금제가 끝납니다.",
+        "grace": "요금제가 끝났습니다. 결제하지 않으면 {date}에 WhatsApp 봇이 멈춥니다.",
+        "lapsed": "요금제가 끝나 WhatsApp 봇, 자동화, 브로드캐스트, 알림이 일시 중지되었습니다. 받은편지함과 데이터는 그대로 남아 있습니다. 결제하면 다시 켜집니다.",
+        "card": "{brand} 끝자리 {last4}, 만료 {exp}",
+        "cardGeneric": "카드",
+        "noCard": "저장된 카드가 없습니다",
+        "subscribe": "카드로 {price} 결제",
+        "stopRenew": "자동 갱신 중지",
+        "startRenew": "자동 갱신 다시 켜기",
+        "trialNote": "지금 결제해도 체험 기간은 줄지 않습니다. 첫 결제 월은 {date}에 시작합니다. 카드는 다음 달 결제를 위해 저장되며 언제든 자동 갱신을 중지할 수 있습니다.",
+        "payNote": "카드가 저장되어 다음 달부터 자동으로 갱신됩니다. 언제든 자동 갱신을 중지할 수 있습니다.",
+        "payError": "결제를 시작하지 못했습니다. 다시 시도하세요.",
+        "saveError": "자동 갱신을 변경하지 못했습니다. 다시 시도하세요.",
+        "renewOn": "자동 갱신이 다시 켜졌습니다.",
+        "renewOff": "자동 갱신을 중지했습니다. {date}까지는 요금제가 유지됩니다.",
+        "history": "결제 내역",
+        "period": "{from}부터 {to}까지",
+        "payment": {
+          "paid": "결제됨",
+          "failed": "실패",
+          "pending": "대기 중"
+        }
       }
     }
   },
@@ -3929,6 +3967,19 @@
         "title": "온라인 결제 받기 (선택)",
         "body": "Paystack을 연결하면 고객이 카드나 모바일 머니로 결제할 수 있습니다."
       }
-    }
+    },
+    "trial": "{days}일 동안 무료, 이후 월 {price}입니다. 시작할 때 카드는 필요 없습니다."
+  },
+  "SubscriptionAlert": {
+    "trialTitle": "{days, plural, =0 {무료 체험이 오늘 끝납니다} other {무료 체험이 #일 후 끝납니다}}",
+    "endingTitle": "{days, plural, =0 {요금제가 오늘 끝납니다} other {요금제가 #일 후 끝납니다}}",
+    "trialBody": "카드로 결제하면 WhatsApp 봇, 자동화, 브로드캐스트가 계속 작동합니다.",
+    "graceTitleTrial": "무료 체험이 끝났습니다",
+    "graceTitlePaid": "요금제가 끝났습니다",
+    "graceBody": "결제하지 않으면 {date}에 WhatsApp 봇이 멈춥니다.",
+    "pausedTitle": "WhatsApp 봇이 일시 중지되었습니다",
+    "pausedBody": "요금제가 끝나 봇, 자동화, 브로드캐스트, 알림이 일시 중지되었습니다. 받은편지함과 데이터는 그대로 남아 있습니다.",
+    "askAdmin": "계정 소유자나 관리자에게 설정의 결제에서 결제를 요청하세요.",
+    "subscribe": "결제로 이동"
   }
 }

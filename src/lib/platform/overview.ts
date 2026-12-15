@@ -3,6 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { localDate } from '@/lib/ordering/hours'
 import { monthCommission } from './invoices'
 import type { CommissionLine } from './commission'
+import { subscriptionStatus, type SubscriptionStatus } from './subscription-status'
 
 export interface BusinessSummary {
   id: string
@@ -20,6 +21,8 @@ export interface BusinessSummary {
   month: string
   month_lines: CommissionLine[]
   unpaid: { count: number; by_currency: Record<string, number> }
+  /** Self sign-ups only; null for businesses the platform manages. */
+  subscription: SubscriptionStatus | null
 }
 
 /** Every account, with plan, setup state, month-to-date commission and unpaid invoices. */
@@ -32,7 +35,7 @@ export async function loadBusinesses(db: SupabaseClient, onlyId?: string, now = 
   if (ids.length === 0) return []
 
   const [plans, profiles, wa, ordering, invoices] = await Promise.all([
-    db.from('account_plans').select('account_id, business_type, commission_bps').in('account_id', ids),
+    db.from('account_plans').select('account_id, business_type, commission_bps, billing_mode, trial_ends_at, paid_until').in('account_id', ids),
     db.from('profiles').select('user_id, account_id, full_name, email').in('account_id', ids),
     db.from('whatsapp_config').select('account_id, status').in('account_id', ids),
     db.from('ordering_settings').select('account_id, is_enabled, timezone').in('account_id', ids),
@@ -71,6 +74,7 @@ export async function loadBusinesses(db: SupabaseClient, onlyId?: string, now = 
       month,
       month_lines: mc?.lines ?? [],
       unpaid: { count: unpaid.length, by_currency: by },
+      subscription: plan?.billing_mode === 'subscription' ? subscriptionStatus(plan, now) : null,
     })
   }
   return out

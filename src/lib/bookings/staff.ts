@@ -4,6 +4,7 @@
  * changes when WhatsApp refuses the message (usually because the
  * customer's 24-hour reply window has closed), and the caller is told.
  */
+import { accountBotsAllowed } from '@/lib/platform/subscription'
 import { engineSendText } from '@/lib/flows/meta-send'
 import { engineSendTemplate } from '@/lib/automations/meta-send'
 import { isValidTimeZone } from '@/lib/ordering/hours'
@@ -213,6 +214,8 @@ export async function sendDueReminders(db: Db, now = new Date()): Promise<{ sent
     .eq('is_enabled', true)
     .gt('reminder_hours', 0)
   for (const s of (accounts ?? []) as (BookingSettings & { account_id: string })[]) {
+    // Trial or subscription over: no reminders (they stay unsent, not failed).
+    if (!(await accountBotsAllowed(db, s.account_id))) continue
     const until = new Date(now.getTime() + s.reminder_hours * 3600_000)
     const { data: due } = await db
       .from('bookings')

@@ -1,4 +1,6 @@
 import { NextResponse } from 'next/server'
+import { accountBotsAllowed } from '@/lib/platform/subscription'
+import { supabaseAdmin } from '@/lib/automations/admin-client'
 import { requireRole, toErrorResponse } from '@/lib/auth/account'
 import { sendTemplateMessage } from '@/lib/whatsapp/meta-api'
 import { decrypt } from '@/lib/whatsapp/encryption'
@@ -76,6 +78,9 @@ export async function POST(request: Request) {
     // Nothing about that is recoverable after the fact, so the check has
     // to happen here.
     const { supabase, accountId, userId } = await requireRole('agent')
+    if (!(await accountBotsAllowed(supabaseAdmin(), accountId))) {
+      return NextResponse.json({ error: 'Your free trial or subscription has ended. Subscribe under Settings, Billing to send broadcasts again.' }, { status: 402 })
+    }
 
     // Per-user broadcast budget. Note: this limits how often a user
     // can *start* a campaign, not how many messages go out inside

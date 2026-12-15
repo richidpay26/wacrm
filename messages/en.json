@@ -2436,7 +2436,45 @@
         "pendingBody": "Paystack has not confirmed it yet. If money left your account, check again in a few minutes.",
         "failedTitle": "We could not confirm this payment",
         "failedBody": "Nothing was marked paid. Try again from Billing, or contact us.",
-        "back": "Back to billing"
+        "back": "Back to billing",
+        "subPaidBody": "Thank you. Your plan is paid until {date}.",
+        "subPaidBodyShort": "Thank you. Your plan is paid."
+      },
+      "descriptionSubscription": "Your plan, card and payments.",
+      "subscription": {
+        "planName": "True West CRM",
+        "price": "{price} a month",
+        "state": {
+          "trialing": "Free trial",
+          "active": "Active",
+          "grace": "Payment due",
+          "lapsed": "Paused",
+          "managed": "Managed"
+        },
+        "trialing": "{days, plural, =0 {Your free trial ends today ({date}).} =1 {Your free trial ends in 1 day, on {date}.} other {Your free trial ends in # days, on {date}.}}",
+        "activeRenews": "Paid until {date}. Your card is charged again on that day.",
+        "activeEnds": "Paid until {date}. Renewal is off, so your plan ends then.",
+        "grace": "Your plan has ended. The WhatsApp bots stop on {date} unless you pay.",
+        "lapsed": "Your plan has ended, so the WhatsApp bots, automations, broadcasts and reminders are paused. Your inbox and data are kept. Pay to turn them back on.",
+        "card": "{brand} ending {last4}, expires {exp}",
+        "cardGeneric": "Card",
+        "noCard": "No card saved yet",
+        "subscribe": "Pay {price} by card",
+        "stopRenew": "Stop renewal",
+        "startRenew": "Turn renewal back on",
+        "trialNote": "Paying now does not shorten your trial: your first paid month starts on {date}. Your card is saved for the next months, and you can stop renewal at any time.",
+        "payNote": "Your card is saved so the next months renew by themselves. You can stop renewal at any time.",
+        "payError": "Could not start the payment. Try again.",
+        "saveError": "Could not change renewal. Try again.",
+        "renewOn": "Renewal is back on.",
+        "renewOff": "Renewal stopped. Your plan stays active until {date}.",
+        "history": "Payments",
+        "period": "{from} to {to}",
+        "payment": {
+          "paid": "Paid",
+          "failed": "Failed",
+          "pending": "Waiting"
+        }
       }
     }
   },
@@ -3929,6 +3967,19 @@
         "title": "Take payments online (optional)",
         "body": "Connect Paystack so customers can pay by card or mobile money."
       }
-    }
+    },
+    "trial": "Free for {days} days, then {price} a month. No card needed to start."
+  },
+  "SubscriptionAlert": {
+    "trialTitle": "{days, plural, =0 {Your free trial ends today} =1 {Your free trial ends in 1 day} other {Your free trial ends in # days}}",
+    "endingTitle": "{days, plural, =0 {Your plan ends today} =1 {Your plan ends in 1 day} other {Your plan ends in # days}}",
+    "trialBody": "Pay by card to keep your WhatsApp bots, automations and broadcasts running.",
+    "graceTitleTrial": "Your free trial has ended",
+    "graceTitlePaid": "Your plan has ended",
+    "graceBody": "The WhatsApp bots stop on {date} unless you pay.",
+    "pausedTitle": "WhatsApp bots are paused",
+    "pausedBody": "Your plan has ended, so bots, automations, broadcasts and reminders are paused. Your inbox and data are kept.",
+    "askAdmin": "Ask an account owner or admin to pay under Settings, Billing.",
+    "subscribe": "Go to billing"
   }
 }

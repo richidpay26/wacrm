@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
+import { formatMinor } from "@/lib/payments/format";
 
 const KINDS = ["restaurant", "shop", "pharmacy", "appointments", "crm"] as const;
 type Kind = (typeof KINDS)[number];
@@ -41,6 +42,7 @@ export default function WelcomePage() {
   const [currency, setCurrency] = useState("USD");
   const [timezone, setTimezone] = useState(browserTz);
   const [fee, setFee] = useState<string | null>(null);
+  const [trial, setTrial] = useState<{ days: number; amount_minor: number; currency: string } | null>(null);
   const [saving, setSaving] = useState(false);
   const [done, setDone] = useState<Kind | null>(null);
   const tzList = useMemo(() => zones(browserTz), [browserTz]);
@@ -50,7 +52,11 @@ export default function WelcomePage() {
     let alive = true;
     fetch("/api/onboarding", { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : null))
-      .then((j) => alive && j && setFee(j.data.commission_percent))
+      .then((j) => {
+        if (!alive || !j) return;
+        setFee(j.data.commission_percent);
+        setTrial(j.data.trial ?? null);
+      })
       .catch(() => undefined);
     return () => {
       alive = false;
@@ -155,6 +161,11 @@ export default function WelcomePage() {
         </div>
       </div>
 
+      {trial && (
+        <p className="rounded-md border border-border bg-muted/40 p-3 text-sm text-foreground">
+          {t("trial", { days: trial.days, price: formatMinor(trial.amount_minor, trial.currency) })}
+        </p>
+      )}
       {ordersFee && <p className="rounded-md border border-border bg-muted/40 p-3 text-sm text-foreground">{t("fee", { percent: fee })}</p>}
 
       <Button onClick={save} disabled={saving || !kind || !shownName.trim()}>

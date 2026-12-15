@@ -24,6 +24,18 @@ function zones(): string[] {
   }
 }
 
+const SUB_LABEL = { trialing: "Free trial", active: "Paid", grace: "Payment due", lapsed: "Paused, not paid", managed: "" } as const;
+
+/** Second line of the Plan cell: commission for managed businesses, subscription state for self sign-ups. */
+function planLine(b: Business): string {
+  if (b.subscription) {
+    const s = b.subscription;
+    const until = s.ends_at ? new Date(s.ends_at).toLocaleDateString(undefined, { day: "numeric", month: "short" }) : "";
+    return s.state === "trialing" || s.state === "active" ? `${SUB_LABEL[s.state]} until ${until}` : SUB_LABEL[s.state];
+  }
+  return b.managed ? `${percent(b.commission_bps)}% commission` : "No plan";
+}
+
 async function fetchBusinesses(): Promise<Business[] | null> {
   try {
     const res = await fetch("/api/platform/businesses", { cache: "no-store" });
@@ -164,7 +176,7 @@ function BusinessTable({ title, hint, rows, empty }: { title: string; hint?: str
                   </td>
                   <td className="px-4 py-3">
                     <p className="text-foreground">{presetFor(b.business_type).label}</p>
-                    <p className="text-xs text-muted-foreground">{b.managed ? `${percent(b.commission_bps)}% commission` : "No plan"}</p>
+                    <p className="text-xs text-muted-foreground">{planLine(b)}</p>
                   </td>
                   <td className="hidden px-4 py-3 md:table-cell">
                     <Flag ok={b.whatsapp === "connected"} label={b.whatsapp === "connected" ? "WhatsApp connected" : b.whatsapp === "disconnected" ? "WhatsApp disconnected" : "No WhatsApp yet"} />

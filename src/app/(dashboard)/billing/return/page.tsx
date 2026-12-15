@@ -3,7 +3,7 @@
 import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useTranslations } from "next-intl";
+import { useFormatter, useTranslations } from "next-intl";
 import { CheckCircle2, Clock, Loader2, XCircle } from "lucide-react";
 
 import { buttonVariants } from "@/components/ui/button";
@@ -21,10 +21,13 @@ export default function BillingReturnPage() {
 /** Where Paystack sends a business after paying an invoice. The server asks Paystack; the URL proves nothing. */
 function BillingReturn() {
   const t = useTranslations("Settings.billing.return");
+  const format = useFormatter();
   const params = useSearchParams();
   const reference = params.get("reference") ?? params.get("trxref") ?? "";
   const [result, setResult] = useState<Result | null>(null);
   const [number, setNumber] = useState<string | null>(null);
+  const [paidUntil, setPaidUntil] = useState<string | null>(null);
+  const [isSub, setIsSub] = useState(false);
 
   useEffect(() => {
     let alive = true;
@@ -34,10 +37,12 @@ function BillingReturn() {
       body: JSON.stringify({ reference }),
     })
       .then((r) => (r.ok ? r.json() : null))
-      .then((json: { data?: { result: Result; number: string | null } } | null) => {
+      .then((json: { data?: { result: Result; number: string | null; subscription?: boolean; paid_until?: string | null } } | null) => {
         if (!alive) return;
         setResult(json?.data?.result ?? "error");
         setNumber(json?.data?.number ?? null);
+        setIsSub(!!json?.data?.subscription);
+        setPaidUntil(json?.data?.paid_until ?? null);
       })
       .catch(() => alive && setResult("error"));
     return () => {
@@ -68,7 +73,13 @@ function BillingReturn() {
       </h1>
       {result !== null && (
         <p className="mt-2 text-sm text-muted-foreground">
-          {good ? t("paidBody", { number: number ?? "" }) : waiting ? t("pendingBody") : t("failedBody")}
+          {good
+            ? isSub
+              ? paidUntil
+                ? t("subPaidBody", { date: format.dateTime(new Date(paidUntil), { day: "numeric", month: "long", year: "numeric" }) })
+                : t("subPaidBodyShort")
+              : t("paidBody", { number: number ?? "" })
+            : waiting ? t("pendingBody") : t("failedBody")}
         </p>
       )}
       <Link href="/settings?tab=billing" className={buttonVariants({ variant: "outline", className: "mt-6" })}>

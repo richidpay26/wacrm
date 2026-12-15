@@ -14,6 +14,7 @@
 // public API's create endpoint.
 // ============================================================
 
+import { accountBotsAllowed } from '@/lib/platform/subscription';
 import { NextResponse } from 'next/server';
 import { after } from 'next/server';
 
@@ -55,6 +56,9 @@ export async function POST(
     // write, and viewers are read-only. Resuming is no different — it
     // puts real messages on real phones.
     const { supabase, accountId, userId } = await requireRole('agent');
+    if (!(await accountBotsAllowed(supabaseAdmin(), accountId))) {
+      return NextResponse.json({ error: 'Your free trial or subscription has ended. Subscribe under Settings, Billing to send broadcasts again.' }, { status: 402 });
+    }
 
     const limit = checkRateLimit(
       `broadcast-resume:${userId}`,

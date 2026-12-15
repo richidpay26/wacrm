@@ -1,3 +1,4 @@
+import { accountBotsAllowed } from '@/lib/platform/subscription'
 import { timingSafeEqual } from 'node:crypto'
 import { NextResponse } from 'next/server'
 import { supabaseAdmin } from '@/lib/automations/admin-client'
@@ -56,6 +57,12 @@ export async function GET(request: Request) {
   let processed = 0
   for (const row of due) {
     if (!(await claimPendingExecution(row.id as string))) continue
+    // Trial or subscription over: the delayed step is dropped, not kept
+    // to fire days later (and not left pending to crowd out others).
+    if (!(await accountBotsAllowed(admin, row.account_id as string))) {
+      await admin.from('automation_pending_executions').update({ status: 'expired' }).eq('id', row.id as string)
+      continue
+    }
 
     await resumePendingExecution({
       id: row.id as string,

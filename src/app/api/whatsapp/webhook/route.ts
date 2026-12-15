@@ -27,6 +27,7 @@ import { dispatchInboundToOrdering } from '@/lib/ordering/chat'
 import { dispatchInboundToBookings } from '@/lib/bookings/chat'
 import { dispatchInboundToAiReply } from '@/lib/ai/auto-reply'
 import { dispatchWebhookEvent } from '@/lib/webhooks/deliver'
+import { accountBotsAllowed } from '@/lib/platform/subscription'
 import {
   applyBroadcastRecipientStatus,
   flagBroadcastReply,
@@ -879,7 +880,14 @@ async function processMessage(
   // has switched it on. It only takes its own "ord:" taps, the answer to
   // the question a basket is waiting on, and the exact opening words;
   // anything else falls through to Flows unchanged. Never throws.
-  const orderingResult = await dispatchInboundToOrdering({
+  // A business whose trial or subscription ran out (plus grace) keeps its
+  // inbox, but no bot answers: marking the message consumed here skips
+  // ordering, booking, flows, content automations and the AI reply.
+  // Relationship automations are refused inside the automation engine.
+  const botsOn = await accountBotsAllowed(supabaseAdmin(), accountId)
+  const orderingResult = !botsOn
+    ? { consumed: true }
+    : await dispatchInboundToOrdering({
     accountId,
     userId: configOwnerUserId,
     contactId: contactRecord.id,

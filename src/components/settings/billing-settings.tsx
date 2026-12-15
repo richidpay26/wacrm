@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { formatMinor } from "@/lib/payments/format";
 import { cn } from "@/lib/utils";
 import { SettingsPanelHead } from "./settings-panel-head";
+import { SubscriptionPanel, type SubscriptionInfo } from "./subscription-panel";
 
 interface Invoice {
   id: string;
@@ -46,10 +47,15 @@ export function BillingSettings() {
   const [billing, setBilling] = useState<Billing | null>(null);
   const [failed, setFailed] = useState(false);
   const [paying, setPaying] = useState<string | null>(null);
+  const [sub, setSub] = useState<SubscriptionInfo | null>(null);
 
   useEffect(() => {
     if (!canEditSettings) return;
     let alive = true;
+    fetch("/api/billing/subscription", { cache: "no-store" })
+      .then((res) => (res.ok ? (res.json() as Promise<{ data: SubscriptionInfo }>) : null))
+      .then((json) => alive && json && setSub(json.data))
+      .catch(() => undefined);
     fetch("/api/billing/invoices", { cache: "no-store" })
       .then((res) => (res.ok ? (res.json() as Promise<{ data: Billing }>) : null))
       .then((json) => {
@@ -95,7 +101,9 @@ export function BillingSettings() {
         description={
           billing?.commission_bps != null && billing.commission_bps > 0
             ? t("descriptionRate", { rate: percent(billing.commission_bps) })
-            : t("description")
+            : sub?.enabled
+              ? t("descriptionSubscription")
+              : t("description")
         }
       />
 
@@ -108,12 +116,17 @@ export function BillingSettings() {
           <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
         </div>
       ) : billing.invoices.length === 0 ? (
+        sub?.enabled ? (
+          <SubscriptionPanel sub={sub} onChange={setSub} />
+        ) : (
         <div className="rounded-lg border border-dashed border-border p-8 text-center text-sm text-muted-foreground">
           <Receipt className="mx-auto mb-2 h-6 w-6" />
           {t("empty")}
         </div>
+        )
       ) : (
         <div className="space-y-4">
+          {sub?.enabled && <SubscriptionPanel sub={sub} onChange={setSub} />}
           {needsInstructions && billing.instructions && (
             <div className="rounded-lg border border-border bg-muted/40 px-4 py-3 text-sm">
               <p className="font-medium text-foreground">{t("howToPay")}</p>

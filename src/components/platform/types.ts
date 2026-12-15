@@ -1,4 +1,5 @@
 import type { BusinessType } from "@/lib/platform/presets";
+import type { SubscriptionStatus } from "@/lib/platform/subscription-status";
 export interface CommissionLine {
   currency: string;
   orders: number;
@@ -22,6 +23,7 @@ export interface Business {
   month: string;
   month_lines: CommissionLine[];
   unpaid: { count: number; by_currency: Record<string, number> };
+  subscription?: SubscriptionStatus | null;
 }
 
 export interface Invoice {

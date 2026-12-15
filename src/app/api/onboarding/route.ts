@@ -6,13 +6,20 @@ import { parseSelfSetup, setUpAccount, signupCommissionBps } from '@/lib/platfor
 import { presetFor } from '@/lib/platform/presets'
 import { bpsToPercent } from '@/lib/platform/commission'
 import { getCurrentAccount } from '@/lib/auth/account'
+import { selfSignupBilling, subscriptionPrice, TRIAL_DAYS } from '@/lib/platform/subscription'
 
 /** GET /api/onboarding: the platform fee shown on the form before the owner chooses. */
 export async function GET() {
   try {
     await getCurrentAccount()
     const bps = signupCommissionBps()
-    return NextResponse.json({ data: { commission_percent: bps > 0 ? bpsToPercent(bps) : null } })
+    const price = subscriptionPrice()
+    return NextResponse.json({
+      data: {
+        commission_percent: bps > 0 ? bpsToPercent(bps) : null,
+        trial: price ? { days: TRIAL_DAYS, amount_minor: price.amount_minor, currency: price.currency } : null,
+      },
+    })
   } catch (err) {
     return toErrorResponse(err)
   }
@@ -43,6 +50,7 @@ export async function POST(request: Request) {
         userId,
         createdBy: userId,
         input: { ...parsed, commission_bps: signupCommissionBps() },
+        billing: selfSignupBilling(),
       })
     } catch (err) {
       // Let them try again: a half-made setup must not lock them out.

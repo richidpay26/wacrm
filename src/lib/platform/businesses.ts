@@ -117,7 +117,14 @@ export interface AccountSetup {
  */
 export async function setUpAccount(
   db: SupabaseClient,
-  a: { accountId: string; userId: string; createdBy: string | null; input: AccountSetup },
+  a: {
+    accountId: string
+    userId: string
+    createdBy: string | null
+    input: AccountSetup
+    /** Self sign-up only: start the free trial (see selfSignupBilling). */
+    billing?: { billing_mode: 'subscription'; trial_ends_at: string } | null
+  },
 ): Promise<void> {
   const { input, accountId, userId } = a
   const { error: planErr } = await db.from('account_plans').insert({
@@ -125,6 +132,7 @@ export async function setUpAccount(
     business_type: input.business_type,
     commission_bps: input.commission_bps,
     created_by: a.createdBy,
+    ...(a.billing ?? {}),
   })
   if (planErr) throw planErr
   const { error: aErr } = await db
