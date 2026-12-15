@@ -14,10 +14,14 @@
   --bubble-ink: #0f2328;
   --bubble-meta: #5b6f73;
   --paid: #11744a;
+  /* Marigold: the home page's one warm accent. Public pages only; inside
+   * the app amber still means "reply owed" and nothing else. */
+  --marigold: #f5b83d;
+  --marigold-hover: #ffc75a;
 }
 
 .page ::selection {
-  background: #b9dde2;
+  background: var(--marigold);
   color: #0f2328;
 }
 
@@ -43,19 +47,19 @@
 }
 
 .cta {
-  background: #f4f6f5;
+  background: var(--marigold);
   color: #073a44;
   transition: background-color 160ms ease, transform 160ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 .cta:hover {
-  background: #ffffff;
+  background: var(--marigold-hover);
 }
 .cta:active {
   transform: scale(0.98);
 }
 .cta:focus-visible,
 .ghost:focus-visible {
-  outline: 2px solid #f4f6f5;
+  outline: 2px solid var(--marigold);
   outline-offset: 3px;
 }
 
@@ -187,6 +191,96 @@
   }
 }
 
+/* Hero order. GSAP plays it on load; these start hidden and a delayed CSS
+ * reveal shows them anyway if the script never runs (GSAP sets
+ * animation: none when it takes over). */
+@media (prefers-reduced-motion: no-preference) {
+  .heroHidden {
+    opacity: 0;
+    animation: reveal-anyway 0s 3s forwards;
+  }
+}
+@keyframes reveal-anyway {
+  to {
+    opacity: 1;
+  }
+}
+
+/* A business reply's slot: the typing dots sit where the reply will land. */
+.slot {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+.typing {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: inline-flex;
+  gap: 4px;
+  padding: 0.7rem 0.85rem;
+}
+.typing i {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: #8a9b9e;
+  animation: dot 1s ease-in-out infinite;
+}
+.typing i:nth-child(2) {
+  animation-delay: 0.15s;
+}
+.typing i:nth-child(3) {
+  animation-delay: 0.3s;
+}
+@keyframes dot {
+  0%, 60%, 100% {
+    transform: translateY(0);
+    opacity: 0.5;
+  }
+  30% {
+    transform: translateY(-3px);
+    opacity: 1;
+  }
+}
+
+/* The stage rail: a row of steps that fill in as the order plays. */
+.rail {
+  display: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .rail {
+    display: flex;
+  }
+}
+.stage {
+  position: relative;
+  color: var(--petrol-muted);
+  transition: color 240ms ease;
+}
+.stage::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 3px;
+  border-radius: 999px;
+  background: var(--petrol-line);
+  transition: background-color 240ms ease;
+}
+.stage[data-active] {
+  color: #ffffff;
+}
+.stage[data-active]::before {
+  background: var(--marigold);
+}
+.stage:hover {
+  color: #ffffff;
+}
+.stage:focus-visible {
+  outline: 2px solid var(--marigold);
+  outline-offset: 4px;
+}
+
 /* ---- Light sections ---- */
 
 .rule {
@@ -228,4 +322,68 @@
   vertical-align: -1px;
   margin-left: 0.2rem;
   color: #2a8fd0;
+}
+
+.accent {
+  color: var(--marigold);
+}
+.stepDot {
+  background: var(--marigold);
+  color: #073a44;
+}
+
+/* The line that joins the three steps; GSAP draws it with the scroll. */
+.stepsLine {
+  width: calc((100% - 4rem) * 2 / 3 + 4rem);
+  background: var(--marigold);
+}
+
+/* Hero photo: a real person beside the demo, toned into the petrol band.
+   Source: Ato Aikins, Accra (Unsplash agINaOByj4k), baked to grayscale.
+   Her face sits right of the order board on desktop, right of the CTA on mobile. */
+.heroBand {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+}
+
+.heroBand::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  background: url("/home/hero-person.webp") no-repeat;
+  background-size: auto 1100px;
+  background-position: right -340px top -150px;
+  mix-blend-mode: luminosity;
+  opacity: 0.6;
+}
+
+.heroBand::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    linear-gradient(90deg, var(--petrol) 0%, var(--petrol) 30%, rgb(11 83 97 / 0.75) 55%, rgb(11 83 97 / 0.2) 82%, rgb(11 83 97 / 0.35) 100%),
+    linear-gradient(180deg, rgb(11 83 97 / 0) 65%, var(--petrol) 100%);
+}
+
+@media (max-width: 1023px) {
+  .heroBand::before {
+    background-size: auto 900px;
+    background-position: right -380px top 0;
+    opacity: 0.55;
+  }
+  .heroBand::after {
+    background:
+      linear-gradient(90deg, var(--petrol) 0%, rgb(11 83 97 / 0.85) 45%, rgb(11 83 97 / 0.25) 100%),
+      linear-gradient(180deg, rgb(11 83 97 / 0) 50%, var(--petrol) 78%);
+  }
+}
+
+@media (min-width: 1024px) and (max-width: 1279px) {
+  .heroBand::before {
+    background-position: right -440px top -150px;
+  }
 }

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Check, Plus } from "lucide-react";
 import { BusinessTabs } from "./business-tabs";
 import { HeroOrder } from "./hero-order";
+import { HomeMotion } from "./home-motion";
 import s from "./home.module.css";
 
 export type HomePrice = { amount: string; trialDays: number } | null;
@@ -40,9 +41,10 @@ const FAQ = [
 export function HomePage({ price }: { price: HomePrice }) {
   const trialDays = price?.trialDays ?? 14;
   return (
+    <HomeMotion>
     <div className={`${s.page} min-h-screen bg-background text-foreground`}>
       {/* Hero band */}
-      <div className={s.band}>
+      <div className={`${s.band} ${s.heroBand}`}>
         <header className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-5">
           <Link href="/" className="flex items-center gap-2.5 font-semibold text-[#e8f4f5]">
             <span className="flex size-7 items-center justify-center rounded-lg bg-[#e8f4f5] text-sm font-bold text-[#0b5361]">T</span>
@@ -55,15 +57,15 @@ export function HomePage({ price }: { price: HomePrice }) {
           </nav>
         </header>
 
-        <section className="mx-auto grid max-w-6xl items-center gap-14 px-5 pb-20 pt-10 lg:grid-cols-12 lg:gap-8 lg:pb-28 lg:pt-16">
+        <section className="mx-auto grid max-w-6xl items-center gap-14 px-5 pb-20 pt-10 lg:grid-cols-12 lg:gap-8 lg:pb-16 lg:pt-12">
           <div className="lg:col-span-5">
-            <h1 className={`${s.display} text-[2.75rem] sm:text-6xl lg:text-[4.25rem]`}>
+            <h1 data-intro className={`${s.display} ${s.heroHidden} text-[2.75rem] sm:text-6xl lg:text-[4.25rem]`}>
               Take orders and bookings inside WhatsApp.
             </h1>
-            <p className={`${s.muted} mt-6 max-w-md text-lg leading-relaxed`}>
+            <p data-intro className={`${s.muted} ${s.heroHidden} mt-6 max-w-md text-lg leading-relaxed`}>
               Your customers see your menu, fill a basket, book a time and pay without leaving the chat. Your team works every order from one inbox.
             </p>
-            <div className="mt-9 flex flex-wrap items-center gap-x-5 gap-y-3">
+            <div data-intro className={`${s.heroHidden} mt-9 flex flex-wrap items-center gap-x-5 gap-y-3`}>
               <Link href="/signup" className={`${s.cta} rounded-full px-6 py-3.5 text-base font-bold`}>
                 Start free trial
               </Link>
@@ -79,7 +81,7 @@ export function HomePage({ price }: { price: HomePrice }) {
       </div>
 
       {/* Business kinds */}
-      <section aria-labelledby="kinds" className="mx-auto max-w-6xl px-5 py-24 lg:py-28">
+      <section data-kinds aria-labelledby="kinds" className="mx-auto max-w-6xl px-5 py-24 lg:py-28">
         <h2 id="kinds" className={`${s.display} max-w-2xl text-4xl sm:text-5xl`}>Set up for the way you sell.</h2>
         <p className="mt-4 max-w-xl text-lg leading-relaxed text-muted-foreground">
           Pick your kind of business when you sign up. The bot speaks your language: dishes and protein for a kitchen, sizes and stock for a shop, times and deposits for a salon.
@@ -93,14 +95,19 @@ export function HomePage({ price }: { price: HomePrice }) {
       <section id="how-it-works" aria-labelledby="steps" className="scroll-mt-6 border-t border-border bg-card">
         <div className="mx-auto max-w-6xl px-5 py-24 lg:py-28">
         <h2 id="steps" className={`${s.display} text-4xl sm:text-5xl`}>Three steps to your first order.</h2>
-        <ol className="mt-12 grid gap-10 md:grid-cols-3 md:gap-8">
+        <ol data-steps className="relative mt-12 grid gap-10 md:grid-cols-3 md:gap-8">
+          <span
+            data-steps-line
+            aria-hidden="true"
+            className={`${s.stepsLine} pointer-events-none absolute left-6 top-[2.75rem] hidden h-[3px] origin-left rounded-full md:block`}
+          />
           {[
             { t: "Sign up", b: "Tell us your business name and what you sell. Your free trial starts straight away." },
             { t: "Connect WhatsApp", b: "Link your WhatsApp Business number from the settings page." },
             { t: "Add what you sell", b: "Enter your menu, products or services, then tell customers to message you." },
           ].map((step, i) => (
             <li key={step.t} className={`${s.rule} pt-5`}>
-              <span className="text-5xl font-extrabold tabular-nums text-primary" aria-hidden="true">{i + 1}</span>
+              <span data-step-dot className={`${s.stepDot} relative z-10 flex size-12 items-center justify-center rounded-full text-2xl font-extrabold tabular-nums`} aria-hidden="true">{i + 1}</span>
               <h3 className="mt-3 text-xl font-bold">{step.t}</h3>
               <p className="mt-2 leading-relaxed text-muted-foreground">{step.b}</p>
             </li>
@@ -110,13 +117,13 @@ export function HomePage({ price }: { price: HomePrice }) {
       </section>
 
       {/* Pricing band */}
-      <section id="pricing" aria-labelledby="price" className={`${s.bandDeep} scroll-mt-0`}>
+      <section data-pricing id="pricing" aria-labelledby="price" className={`${s.bandDeep} scroll-mt-0`}>
         <div className="mx-auto grid max-w-6xl gap-12 px-5 py-24 lg:grid-cols-12 lg:py-28">
           <div className="lg:col-span-6">
             <h2 id="price" className={`${s.display} text-4xl sm:text-5xl`}>One plan. Everything in it.</h2>
             {price ? (
               <p className="mt-8 flex items-baseline gap-3">
-                <span className={`${s.display} text-7xl tabular-nums sm:text-8xl`}>{price.amount}</span>
+                <span data-price={price.amount} className={`${s.display} ${s.accent} text-7xl tabular-nums sm:text-8xl`}>{price.amount}</span>
                 <span className={`${s.muted} text-lg`}>a month</span>
               </p>
             ) : (
@@ -133,10 +140,10 @@ export function HomePage({ price }: { price: HomePrice }) {
               </Link>
             </div>
           </div>
-          <ul className="lg:col-span-5 lg:col-start-8 lg:pt-3">
+          <ul data-ticks className="lg:col-span-5 lg:col-start-8 lg:pt-3">
             {INCLUDED.map((item) => (
               <li key={item} className="flex gap-3 border-t border-[rgb(232_244_245/0.16)] py-4 leading-relaxed">
-                <Check className="mt-0.5 size-5 shrink-0 text-[#8fd3dc]" aria-hidden="true" />
+                <Check className={`${s.accent} mt-0.5 size-5 shrink-0`} aria-hidden="true" />
                 {item}
               </li>
             ))}
@@ -162,7 +169,7 @@ export function HomePage({ price }: { price: HomePrice }) {
 
       {/* Close */}
       <section className={s.band}>
-        <div className="mx-auto flex max-w-6xl flex-col items-start gap-8 px-5 py-20 md:flex-row md:items-center md:justify-between">
+        <div data-close className="mx-auto flex max-w-6xl flex-col items-start gap-8 px-5 py-20 md:flex-row md:items-center md:justify-between">
           <h2 className={`${s.display} max-w-xl text-4xl sm:text-5xl`}>Your next order could come in on WhatsApp.</h2>
           <Link href="/signup" className={`${s.cta} shrink-0 rounded-full px-6 py-3.5 text-base font-bold`}>
             Start free trial
@@ -183,5 +190,6 @@ export function HomePage({ price }: { price: HomePrice }) {
         </div>
       </footer>
     </div>
+    </HomeMotion>
   );
 }

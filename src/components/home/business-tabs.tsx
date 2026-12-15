@@ -124,7 +124,7 @@ export function BusinessTabs() {
         className="mt-8 grid gap-10 lg:grid-cols-12 lg:gap-14"
       >
         <div className="lg:col-span-6">
-          <div className={`${s.phone} mx-auto max-w-[22rem] overflow-hidden lg:mx-0`} key={kind.id}>
+          <div data-kinds-phone className={`${s.phone} mx-auto max-w-[22rem] overflow-hidden lg:mx-0`} key={kind.id}>
             <div className={`${s.chatHead} px-4 py-3 text-[0.8125rem] font-semibold`}>{kind.name}</div>
             <div className="flex min-h-[19rem] flex-col gap-2 p-3">
               {kind.thread.map((line, i) => (
@@ -143,7 +143,7 @@ export function BusinessTabs() {
         </div>
         <div className="lg:col-span-6 lg:pt-4">
           <h3 className="text-2xl font-bold tracking-tight">{kind.heading}</h3>
-          <ul className="mt-5">
+          <ul data-kinds-list className="mt-5">
             {kind.gets.map((g) => (
               <li key={g} className={`${s.rule} py-3.5 text-[0.9375rem] leading-relaxed`}>{g}</li>
             ))}
